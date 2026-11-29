@@ -47,12 +47,14 @@ import React from 'react';
 import { UserDocumentUpload, UserDocumentType } from '@/components/shared/user-document-upload';
 import { TenantProfileForm } from '@/components/features/profile/tenant-profile-form';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 
 function SettingsPageContent() {
   const { user, isAuthenticated, logout, refreshUser, userVersion } = useAuth();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const t = useTranslations();
   const [activeTab, setActiveTab] = useState('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -121,18 +123,18 @@ function SettingsPageContent() {
   useEffect(() => {
     if (user) {
       setTabs([
-        { id: 'profile', label: 'Profile', icon: User },
-        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: 'Tenant Details', icon: User }] : []),
-        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: 'Documents', icon: FileText }] : []),
-        { id: 'location', label: 'Location', icon: MapPin },
-        { id: 'notifications', label: 'Notifications', icon: Bell },
-        { id: 'privacy', label: 'Privacy', icon: Shield },
-        { id: 'security', label: 'Security', icon: Lock },
-        { id: 'appearance', label: 'Appearance', icon: Globe },
-        { id: 'account', label: 'Account', icon: Settings },
+        { id: 'profile', label: t.common.settings.profile, icon: User },
+        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: t.common.settings.tenantDetails, icon: User }] : []),
+        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: t.common.settings.documents, icon: FileText }] : []),
+        { id: 'location', label: t.common.settings.location, icon: MapPin },
+        { id: 'notifications', label: t.common.settings.notifications, icon: Bell },
+        { id: 'privacy', label: t.common.settings.privacy, icon: Shield },
+        { id: 'security', label: t.common.settings.security, icon: Lock },
+        { id: 'appearance', label: t.common.settings.appearance, icon: Globe },
+        { id: 'account', label: t.common.settings.account, icon: Settings },
       ]);
     }
-  }, [user]);
+  }, [user, t]);
 
   useEffect(() => {
     if (user) {
@@ -380,9 +382,9 @@ function SettingsPageContent() {
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-2">Settings</h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.settings.title}</h1>
             <p className="text-muted-foreground">
-              Manage your account settings and preferences
+              {t.common.settings.description}
             </p>
           </div>
 
@@ -507,8 +509,8 @@ function SettingsPageContent() {
               {activeTab === 'profile' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Profile Settings</CardTitle>
-                    <CardDescription>Update your personal information</CardDescription>
+                    <CardTitle>{t.common.settings.profileSettings}</CardTitle>
+                    <CardDescription>{t.common.settings.profileSettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleProfileSave} className="space-y-6">
@@ -711,8 +713,8 @@ function SettingsPageContent() {
               {activeTab === 'location' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Location Settings</CardTitle>
-                    <CardDescription>Manage your location preferences</CardDescription>
+                    <CardTitle>{t.common.settings.locationSettings}</CardTitle>
+                    <CardDescription>{t.common.settings.locationSettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleLocationSave} className="space-y-6">
@@ -856,8 +858,8 @@ function SettingsPageContent() {
               {activeTab === 'privacy' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Privacy Settings</CardTitle>
-                    <CardDescription>Control your data visibility</CardDescription>
+                    <CardTitle>{t.common.settings.privacySettings}</CardTitle>
+                    <CardDescription>{t.common.settings.privacySettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="flex items-center justify-between">
@@ -910,8 +912,8 @@ function SettingsPageContent() {
               {activeTab === 'security' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Security Settings</CardTitle>
-                    <CardDescription>Manage your account security</CardDescription>
+                    <CardTitle>{t.common.settings.securitySettings}</CardTitle>
+                    <CardDescription>{t.common.settings.securitySettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <form onSubmit={handlePasswordChange} className="space-y-4">

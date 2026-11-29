@@ -3,28 +3,10 @@
 import Link from 'next/link';
 import { Building2, Mail, Phone, MapPin } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { useTranslations } from '@/i18n';
 
 const linkClass =
   'inline-flex min-h-9 items-center text-sm text-muted-foreground hover:text-primary transition-colors';
-
-const quickLinks = [
-  { href: '/properties', label: 'Browse Properties' },
-  { href: '/about', label: 'About Us' },
-  { href: '/help', label: 'Help Center' },
-  { href: '/contact', label: 'Contact' },
-];
-
-const tenantLinks = [
-  { href: '/how-it-works', label: 'How It Works' },
-  { href: '/tenant-guide', label: 'Tenant Guide' },
-  { href: '/faq', label: 'FAQ' },
-];
-
-const landlordLinks = [
-  { href: '/landlord-guide', label: 'Landlord Guide' },
-  { href: '/pricing', label: 'Pricing' },
-  { href: '/resources', label: 'Resources' },
-];
 
 function LinkColumn({ title, links }: { title: string; links: { href: string; label: string }[] }) {
   return (
@@ -45,10 +27,30 @@ function LinkColumn({ title, links }: { title: string; links: { href: string; la
 
 export function Footer() {
   const [year, setYear] = useState(2026);
+  const t = useTranslations();
 
   useEffect(() => {
     setYear(new Date().getFullYear());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const quickLinks = [
+    { href: '/properties', label: t.common.footer.browseProperties },
+    { href: '/about', label: t.common.footer.aboutUs },
+    { href: '/help', label: t.common.footer.helpCenter },
+    { href: '/contact', label: t.common.footer.contact },
+  ];
+
+  const tenantLinks = [
+    { href: '/how-it-works', label: t.common.footer.howItWorks },
+    { href: '/tenant-guide', label: t.common.footer.tenantGuide },
+    { href: '/faq', label: t.common.footer.faq },
+  ];
+
+  const landlordLinks = [
+    { href: '/landlord-guide', label: t.common.footer.landlordGuide },
+    { href: '/pricing', label: t.common.footer.pricing },
+    { href: '/resources', label: t.common.footer.resources },
+  ];
 
   return (
     <footer className="w-full max-w-full overflow-hidden border-t border-border bg-muted/50">
@@ -64,13 +66,13 @@ export function Footer() {
               <span className="text-xl font-bold text-foreground">Basha Vara</span>
             </Link>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Bangladesh&apos;s trusted rental housing marketplace connecting landlords with tenants.
+              {t.common.footer.tagline}
             </p>
           </div>
 
-          <LinkColumn title="Quick Links" links={quickLinks} />
-          <LinkColumn title="For Tenants" links={tenantLinks} />
-          <LinkColumn title="For Landlords" links={landlordLinks} />
+          <LinkColumn title={t.common.footer.quickLinks} links={quickLinks} />
+          <LinkColumn title={t.common.footer.forTenants} links={tenantLinks} />
+          <LinkColumn title={t.common.footer.forLandlords} links={landlordLinks} />
         </div>
 
         {/* Contact + legal */}
@@ -98,16 +100,16 @@ export function Footer() {
 
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
               <Link href="/privacy" className="inline-flex min-h-9 items-center hover:text-primary transition-colors">
-                Privacy Policy
+                {t.common.footer.privacyPolicy}
               </Link>
               <Link href="/terms" className="inline-flex min-h-9 items-center hover:text-primary transition-colors">
-                Terms of Service
+                {t.common.footer.termsOfService}
               </Link>
             </div>
           </div>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            © {year} Basha Vara. All rights reserved.
+            {t.common.footer.copyright} {year} Basha Vara. {t.common.footer.allRightsReserved}
           </p>
         </div>
       </div>

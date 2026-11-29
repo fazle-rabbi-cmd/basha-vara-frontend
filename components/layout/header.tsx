@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useNotifications } from '@/features/notifications/notification-service';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
+import { useTranslations } from '@/i18n';
 import { NotificationDropdown } from './notification-dropdown';
 import { useState, useEffect, useRef } from 'react';
 
@@ -18,6 +19,7 @@ export function Header() {
   const { unreadCount, fetchUnreadCount } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale } = useLocale();
+  const t = useTranslations();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [navMenuOpen, setNavMenuOpen] = useState(false);
@@ -59,35 +61,35 @@ export function Header() {
   };
 
   const navLinks = isAuthenticated && user?.roles?.includes('tenant') ? [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/tenant/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/', label: t.common.nav.home, icon: Home },
+    { href: '/tenant/dashboard', label: t.common.nav.dashboard, icon: LayoutDashboard },
   ] : isAuthenticated && user?.roles?.includes('landlord') ? [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/landlord/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/', label: t.common.nav.home, icon: Home },
+    { href: '/landlord/dashboard', label: t.common.nav.dashboard, icon: LayoutDashboard },
   ] : isAuthenticated && user?.roles?.includes('moderator') ? [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/moderator/dashboard', label: 'Dashboard', icon: ShieldCheck },
+    { href: '/', label: t.common.nav.home, icon: Home },
+    { href: '/moderator/dashboard', label: t.common.nav.dashboard, icon: ShieldCheck },
   ] : isAuthenticated && (user?.roles?.includes('admin') || user?.roles?.includes('super_admin')) ? [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/admin/dashboard', label: 'Dashboard', icon: ShieldCheck },
+    { href: '/', label: t.common.nav.home, icon: Home },
+    { href: '/admin/dashboard', label: t.common.nav.dashboard, icon: ShieldCheck },
   ] : [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/properties', label: 'Browse', icon: Building2 },
+    { href: '/', label: t.common.nav.home, icon: Home },
+    { href: '/properties', label: t.common.nav.browse, icon: Building2 },
   ];
 
   const additionalNavLinks = isAuthenticated && user?.roles?.includes('tenant') ? [
-    { href: '/tenant/favourites', label: 'Saved', icon: Heart },
-    { href: '/tenant/visits', label: 'Visits', icon: User },
-    { href: '/tenant/applications', label: 'Applications', icon: FileText },
+    { href: '/tenant/favourites', label: t.common.nav.saved, icon: Heart },
+    { href: '/tenant/visits', label: t.common.nav.visits, icon: User },
+    { href: '/tenant/applications', label: t.common.nav.applications, icon: FileText },
   ] : isAuthenticated && user?.roles?.includes('landlord') ? [
-    { href: '/landlord/properties', label: 'My Properties', icon: Building2 },
-    { href: '/landlord/visits', label: 'Visit Requests', icon: User },
-    { href: '/landlord/applications', label: 'Applications', icon: FileText },
-    { href: '/landlord/rent-ledger', label: 'Rent Ledger', icon: Receipt },
+    { href: '/landlord/properties', label: t.common.nav.myProperties, icon: Building2 },
+    { href: '/landlord/visits', label: t.common.nav.visitRequests, icon: User },
+    { href: '/landlord/applications', label: t.common.nav.applications, icon: FileText },
+    { href: '/landlord/rent-ledger', label: t.common.nav.rentLedger, icon: Receipt },
   ] : isAuthenticated && user?.roles?.includes('moderator') ? [
-    { href: '/moderator/properties', label: 'Properties', icon: Building2 },
+    { href: '/moderator/properties', label: t.common.nav.properties, icon: Building2 },
   ] : isAuthenticated && (user?.roles?.includes('admin') || user?.roles?.includes('super_admin')) ? [] : [
-    { href: '/about', label: 'About', icon: Info },
+    { href: '/about', label: t.common.nav.about, icon: Info },
   ];
 
   return (
@@ -130,7 +132,7 @@ export function Header() {
                   onClick={() => setNavMenuOpen(!navMenuOpen)}
                   className="flex items-center space-x-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-muted text-muted-foreground"
                 >
-                  <span>More</span>
+                  <span>{t.common.nav.more}</span>
                   <ChevronDown className="h-4 w-4" />
                 </button>
                 {navMenuOpen && (
@@ -197,7 +199,7 @@ export function Header() {
                         onClick={() => setUserMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4" />
-                        <span>Settings</span>
+                        <span>{t.common.nav.settings}</span>
                       </Link>
                       <Link
                         href="/about"
@@ -207,7 +209,7 @@ export function Header() {
                         onClick={() => setUserMenuOpen(false)}
                       >
                         <Info className="h-4 w-4" />
-                        <span>About</span>
+                        <span>{t.common.nav.about}</span>
                       </Link>
                       <div className="border-t border-border my-1" />
                       <button
@@ -215,7 +217,7 @@ export function Header() {
                         className="flex items-center space-x-2 w-full px-3 py-2 text-sm text-muted-foreground hover:bg-muted transition-colors"
                       >
                         <LogOut className="h-4 w-4" />
-                        <span>Sign Out</span>
+                        <span>{t.common.nav.signOut}</span>
                       </button>
                     </div>
                   )}
@@ -224,10 +226,10 @@ export function Header() {
             ) : (
               <>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/login">Sign In</Link>
+                  <Link href="/login">{t.common.nav.signIn}</Link>
                 </Button>
                 <Button size="sm" asChild>
-                  <Link href="/register">Get Started</Link>
+                  <Link href="/register">{t.common.nav.getStarted}</Link>
                 </Button>
               </>
             )}
@@ -277,7 +279,7 @@ export function Header() {
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <Settings className="h-4 w-4" />
-                    <span>Settings</span>
+                    <span>{t.common.nav.settings}</span>
                   </Link>
                   <Link
                     href="/about"
@@ -287,11 +289,19 @@ export function Header() {
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <Info className="h-4 w-4" />
-                    <span>About</span>
+                    <span>{t.common.nav.about}</span>
                   </Link>
                 </>
               )}
               <div className="border-t border-border pt-3 mt-3">
+                <button
+                  type="button"
+                  onClick={toggleLocale}
+                  className="flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-muted text-muted-foreground w-full"
+                >
+                  <Languages className="h-4 w-4" />
+                  <span>{locale === 'en' ? 'বাংলা' : 'English'}</span>
+                </button>
                 {isAuthenticated ? (
                   <>
                     <div className="px-4 py-2">
@@ -307,7 +317,7 @@ export function Header() {
                       onClick={handleLogout}
                     >
                       <LogOut className="h-4 w-4 mr-2" />
-                      Sign Out
+                      {t.common.nav.signOut}
                     </Button>
                   </>
                 ) : (
@@ -325,7 +335,7 @@ export function Header() {
                       <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
                         <span className="flex items-center gap-2">
                           <User className="h-4 w-4" />
-                          Sign In or Register
+                          {t.common.nav.signIn} or {t.common.nav.register}
                         </span>
                         <ChevronRight className="h-4 w-4 opacity-70" />
                       </Link>

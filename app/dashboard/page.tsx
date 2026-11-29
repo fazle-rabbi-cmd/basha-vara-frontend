@@ -3,10 +3,12 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/auth-context';
+import { useTranslations } from '@/i18n';
 
 export default function DashboardRedirect() {
   const router = useRouter();
   const { user, isAuthenticated, isLoading } = useAuth();
+  const t = useTranslations();
 
   useEffect(() => {
     if (!isLoading) {
@@ -30,7 +32,7 @@ export default function DashboardRedirect() {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-3">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        <p className="text-sm text-muted-foreground font-medium">Navigating to dashboard...</p>
+        <p className="text-sm text-muted-foreground font-medium">{t.common.actions.loading}</p>
       </div>
     </div>
   );

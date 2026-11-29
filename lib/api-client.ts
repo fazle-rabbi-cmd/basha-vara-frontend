@@ -85,6 +85,7 @@ export function normalizeProperty(raw: any): Property {
     bathrooms: Number(raw.bathrooms || 1),
     floor: raw.floor !== null && raw.floor !== undefined ? Number(raw.floor) : undefined,
     totalFloors: raw.totalFloors !== null && raw.totalFloors !== undefined ? Number(raw.totalFloors) : undefined,
+    balconyCount: raw.balconyCount !== null && raw.balconyCount !== undefined ? Number(raw.balconyCount) : undefined,
     lat: raw.lat ?? undefined,
     lng: raw.lng ?? undefined,
     lockedByVisitId: raw.lockedByVisitId,

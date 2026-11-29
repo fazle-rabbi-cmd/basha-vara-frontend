@@ -1,10 +1,14 @@
+'use client';
+
 import { DollarSign, Check } from 'lucide-react';
+import { useTranslations } from '@/i18n';
 
 export default function PricingPage() {
+  const t = useTranslations();
   return (
     <div className="container mx-auto px-4 py-12">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold mb-4 text-center">Pricing</h1>
+        <h1 className="text-3xl font-bold mb-4 text-center">{t.common.footer.pricing}</h1>
         <p className="text-muted-foreground mb-12 text-center">
           Simple, transparent pricing for landlords. Free for tenants.
         </p>
@@ -109,7 +113,7 @@ export default function PricingPage() {
         </div>
         
         <div className="mt-12 bg-card rounded-lg border p-8">
-          <h2 className="text-xl font-semibold mb-4">For Tenants</h2>
+          <h2 className="text-xl font-semibold mb-4">{t.common.footer.forTenants}</h2>
           <p className="text-muted-foreground">
             Basha Vara is completely free for tenants. No hidden fees, no commissions. Find your perfect rental property without any cost.
           </p>

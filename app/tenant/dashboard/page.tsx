@@ -15,12 +15,14 @@ import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
 import { TenantRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
+import { useTranslations } from '@/i18n';
 
 export default function TenantDashboardPage() {
   const { user } = useAuth();
   const { visits, fetchVisits } = useVisits(user?.id || '', 'tenant');
   const { applications, fetchApplications } = useApplications(user?.id || '', 'tenant');
   const { favourites, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const t = useTranslations();
   const [isLoading, setIsLoading] = useState(true);
   const [visitsWithProperties, setVisitsWithProperties] = useState<any[]>([]);
   const [applicationsWithProperties, setApplicationsWithProperties] = useState<any[]>([]);
@@ -114,7 +116,7 @@ export default function TenantDashboardPage() {
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              Welcome back, {user?.name}!
+              {t.common.dashboard.welcome}, {user?.name}!
             </h1>
             <p className="text-muted-foreground">
               Here&apos;s what&apos;s happening with your rental journey
@@ -128,7 +130,7 @@ export default function TenantDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Saved Homes</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.saved}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{favourites.length}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -143,7 +145,7 @@ export default function TenantDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Visit Requests</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.visitRequests}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -158,7 +160,7 @@ export default function TenantDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Applications</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.applications}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -173,9 +175,9 @@ export default function TenantDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Explore</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.browse}</p>
                     <p className="text-xs font-bold text-teal-600 dark:text-teal-400 group-hover:text-primary transition-colors">
-                      Browse All →
+                      {t.common.nav.browse} →
                     </p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -193,16 +195,16 @@ export default function TenantDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Visit Requests</CardTitle>
+                <CardTitle>{t.common.dashboard.recentVisits}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/tenant/visits">View All</Link>
+                  <Link href="/tenant/visits">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {visitsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No visit requests yet
+                  {t.common.dashboard.noVisits}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -235,16 +237,16 @@ export default function TenantDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Applications</CardTitle>
+                <CardTitle>{t.common.dashboard.applications}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/tenant/applications">View All</Link>
+                  <Link href="/tenant/applications">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {applicationsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No applications yet
+                  {t.common.dashboard.noApplications}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -280,16 +282,16 @@ export default function TenantDashboardPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold text-foreground mb-1">
-                  Ready to find your new home?
+                  {t.common.dashboard.readyToFind}
                 </h3>
                 <p className="text-muted-foreground">
-                  Browse thousands of properties across Bangladesh
+                  {t.common.dashboard.browseProperties}
                 </p>
               </div>
               <Button asChild size="lg">
                 <Link href="/properties">
                   <MapPin className="h-5 w-5 mr-2" />
-                  Browse Properties
+                  {t.common.nav.browse}
                 </Link>
               </Button>
             </div>

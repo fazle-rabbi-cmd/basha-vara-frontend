@@ -13,12 +13,14 @@ import Link from 'next/link';
 import { Building2, User, Building } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { GoogleSignInButton } from '@/features/auth/google-sign-in-button';
+import { useTranslations } from '@/i18n';
 
 function RegisterContent() {
   const { register, googleLogin } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const t = useTranslations();
   const roleParam = searchParams.get('role') as 'tenant' | 'landlord' | null;
 
   const [formData, setFormData] = useState({
@@ -37,39 +39,39 @@ function RegisterContent() {
 
     // Name validation
     if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
+      newErrors.name = t.common.auth.nameRequired;
     } else if (formData.name.trim().length < 2) {
-      newErrors.name = 'Name must be at least 2 characters';
+      newErrors.name = t.common.auth.nameTooShort;
     }
 
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!formData.email.trim()) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t.common.auth.emailRequired;
     } else if (!emailRegex.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email address';
+      newErrors.email = t.common.auth.invalidEmail;
     }
 
     // Phone validation (optional but must be valid if provided)
     if (formData.phone && formData.phone.trim()) {
       const phoneRegex = /^\+?[\d\s-]{10,}$/;
       if (!phoneRegex.test(formData.phone)) {
-        newErrors.phone = 'Please enter a valid phone number';
+        newErrors.phone = t.common.auth.invalidPhone;
       }
     }
 
     // Password validation
     if (!formData.password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = t.common.auth.passwordRequired;
     } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+      newErrors.password = t.common.auth.passwordTooShort;
     }
 
     // Confirm password validation
     if (!formData.confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password';
+      newErrors.confirmPassword = t.common.auth.confirmPasswordRequired;
     } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
+      newErrors.confirmPassword = t.common.auth.passwordsDoNotMatch;
     }
 
     setErrors(newErrors);
@@ -93,7 +95,7 @@ function RegisterContent() {
         password: formData.password,
         role: formData.role as 'tenant' | 'landlord',
       });
-      showToast('success', 'Registration successful!');
+      showToast('success', t.common.auth.registrationSuccess);
       // Redirect based on role
       if (user.role === 'tenant') {
         router.push('/tenant/dashboard');
@@ -103,7 +105,7 @@ function RegisterContent() {
         router.push('/');
       }
     } catch (error: any) {
-      showToast('error', error.message || 'Registration failed. Please try again.');
+      showToast('error', error.message || t.common.auth.registrationFailed);
     } finally {
       setIsLoading(false);
     }
@@ -112,7 +114,7 @@ function RegisterContent() {
   const handleGoogleCredential = async (credential: string) => {
     try {
       const user = await googleLogin(credential, formData.role as 'tenant' | 'landlord');
-      showToast('success', 'Google registration successful!');
+      showToast('success', t.common.auth.googleLoginSuccess);
       if (user.role === 'tenant') {
         router.push('/tenant/dashboard');
       } else if (user.role === 'landlord') {
@@ -123,7 +125,7 @@ function RegisterContent() {
         router.push('/');
       }
     } catch (error: any) {
-      const errorMessage = error.message || 'Google registration failed. Please try again.';
+      const errorMessage = error.message || t.common.auth.googleLoginFailed;
       showToast('error', errorMessage);
     }
   };
@@ -140,13 +142,13 @@ function RegisterContent() {
             <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground mx-auto mb-4">
               <Building2 className="h-8 w-8" />
             </div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">Create Account</h1>
-            <p className="text-muted-foreground">Join Basha Vara and find your perfect home</p>
+            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.auth.registerTitle}</h1>
+            <p className="text-muted-foreground">{t.common.auth.registerDescription}</p>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>Sign Up</CardTitle>
+              <CardTitle>{t.common.auth.signUp}</CardTitle>
               <CardDescription>Choose your role and fill in your details</CardDescription>
             </CardHeader>
             <CardContent>
@@ -161,7 +163,7 @@ function RegisterContent() {
                   }`}
                 >
                   <User className={`h-6 w-6 mx-auto mb-2 ${formData.role === 'tenant' ? 'text-primary' : 'text-muted-foreground'}`} />
-                  <div className="font-medium text-foreground">Tenant</div>
+                  <div className="font-medium text-foreground">{t.common.auth.iAmTenant}</div>
                   <div className="text-xs text-muted-foreground mt-1">Looking for a home</div>
                 </button>
                 <button
@@ -174,7 +176,7 @@ function RegisterContent() {
                   }`}
                 >
                   <Building className={`h-6 w-6 mx-auto mb-2 ${formData.role === 'landlord' ? 'text-primary' : 'text-muted-foreground'}`} />
-                  <div className="font-medium text-foreground">Landlord</div>
+                  <div className="font-medium text-foreground">{t.common.auth.iAmLandlord}</div>
                   <div className="text-xs text-muted-foreground mt-1">Listing properties</div>
                 </button>
               </div>
@@ -197,7 +199,7 @@ function RegisterContent() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone (Optional)</Label>
+                  <Label htmlFor="phone">{t.common.auth.phone} (Optional)</Label>
                   <Input
                     type="tel"
                     placeholder="+880 1XXX-XXXXXX"
@@ -211,7 +213,7 @@ function RegisterContent() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">{t.common.auth.password}</Label>
                   <Input
                     id="password"
                     type="password"
@@ -228,7 +230,7 @@ function RegisterContent() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm Password</Label>
+                  <Label htmlFor="confirmPassword">{t.common.auth.confirmPassword}</Label>
                   <Input
                     id="confirmPassword"
                     type="password"
@@ -244,7 +246,7 @@ function RegisterContent() {
                   )}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Creating account...' : 'Create Account'}
+                  {isLoading ? t.common.auth.registering : t.common.auth.registerTitle}
                 </Button>
               </form>
 
@@ -254,12 +256,12 @@ function RegisterContent() {
                     <span className="w-full border-t border-border" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                    <span className="bg-card px-2 text-muted-foreground">{t.common.auth.orContinueWith}</span>
                   </div>
                 </div>
                 {!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID === 'your-google-client-id.apps.googleusercontent.com' ? (
                   <p className="text-xs text-muted-foreground mt-2 text-center">
-                    Google login not configured. Use email/password instead.
+                    {t.common.auth.googleNotConfigured}
                   </p>
                 ) : (
                   <GoogleSignInButton
@@ -276,17 +278,17 @@ function RegisterContent() {
           </Card>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">Already have an account? </span>
+            <span className="text-muted-foreground">{t.common.auth.alreadyHaveAccount} </span>
             <Link href="/login" className="text-primary hover:underline font-medium">
-              Sign in
+              {t.common.auth.signIn}
             </Link>
           </div>
 
           <div className="mt-4 text-center text-xs text-muted-foreground">
-            By signing up, you agree to our{' '}
-            <Link href="/terms" className="hover:text-primary">Terms of Service</Link>
-            {' '}and{' '}
-            <Link href="/privacy" className="hover:text-primary">Privacy Policy</Link>
+            {t.common.auth.bySigningUp}{' '}
+            <Link href="/terms" className="hover:text-primary">{t.common.auth.termsOfService}</Link>
+            {' '}{t.common.auth.and}{' '}
+            <Link href="/privacy" className="hover:text-primary">{t.common.auth.privacyPolicy}</Link>
           </div>
         </div>
       </div>

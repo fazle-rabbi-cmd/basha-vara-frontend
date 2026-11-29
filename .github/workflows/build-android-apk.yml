@@ -45,6 +45,14 @@ jobs:
           NEXT_PUBLIC_APP_BUILD_NUMBER: ${{ vars.APP_BUILD_NUMBER || '1' }}
           NEXT_PUBLIC_ANDROID_APK_URL: https://github.com/${{ github.repository }}/releases/latest/download/basha-vara-latest.apk
 
+      - name: Generate app branding assets
+        run: |
+          cd resources
+          node generate-icon.js
+          node generate-splash.js
+          cd ..
+          npx @capacitor/assets generate
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:

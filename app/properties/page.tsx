@@ -24,6 +24,7 @@ import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton
 import { apiClient } from '@/lib/api-client';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { formatCurrency } from '@/lib/utils';
+import { useTranslations } from '@/i18n';
 
 const PropertyCard = lazy(() => import('@/components/shared/property-card').then(m => ({ default: m.PropertyCard })));
 const PropertyMap = lazy(() => import('@/components/shared/property-map').then(m => ({ default: m.PropertyMap })));
@@ -35,6 +36,7 @@ function PropertiesPageContent() {
   const { user, isAuthenticated } = useAuth();
   const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
   const { isMobile, triggerHaptic } = usePlatform();
+  const t = useTranslations();
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
@@ -214,11 +216,11 @@ function PropertiesPageContent() {
                 <Card className="sticky top-4">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between mb-6">
-                      <h2 className="text-lg font-semibold">Filters</h2>
+                      <h2 className="text-lg font-semibold">{t.common.properties.filters}</h2>
                       {activeFilterCount > 0 && (
                         <Button variant="ghost" size="sm" onClick={handleClearFilters}>
                           <FilterX className="h-4 w-4 mr-1" />
-                          Clear
+                          {t.common.properties.clear}
                         </Button>
                       )}
                     </div>
@@ -226,7 +228,7 @@ function PropertiesPageContent() {
                     <div className="space-y-6">
                     {/* Area */}
                     <div className="space-y-2">
-                      <label htmlFor="filter-area" className="text-sm font-medium">Area</label>
+                      <label htmlFor="filter-area" className="text-sm font-medium">{t.common.properties.area}</label>
                       <Input
                         id="filter-area"
                         placeholder="e.g. Dhanmondi"
@@ -237,7 +239,7 @@ function PropertiesPageContent() {
 
                     {/* City */}
                     <div className="space-y-2">
-                      <label htmlFor="filter-city" className="text-sm font-medium">City</label>
+                      <label htmlFor="filter-city" className="text-sm font-medium">{t.common.properties.city}</label>
                       <Input
                         id="filter-city"
                         placeholder="e.g. Dhaka"
@@ -248,24 +250,24 @@ function PropertiesPageContent() {
 
                     {/* Property Type */}
                     <div className="space-y-2">
-                      <label htmlFor="property-type" className="text-sm font-medium">Property type</label>
+                      <label htmlFor="property-type" className="text-sm font-medium">{t.common.properties.propertyType}</label>
                       <Select
                         id="property-type"
                         value={draftFilters.propertyType ?? ''}
                         onChange={(event) => handleFilterChange('propertyType', (event.target.value || undefined) as PropertySearchFilters['propertyType'])}
                       >
-                        <option value="">Any type</option>
-                        <option value="apartment">Apartment</option>
-                        <option value="flat">Flat</option>
-                        <option value="house">House</option>
-                        <option value="studio">Studio</option>
-                        <option value="room">Room</option>
+                        <option value="">{t.common.properties.anyType}</option>
+                        <option value="apartment">{t.common.properties.propertyTypes.apartment}</option>
+                        <option value="flat">{t.common.properties.propertyTypes.flat}</option>
+                        <option value="house">{t.common.properties.propertyTypes.house}</option>
+                        <option value="studio">{t.common.properties.propertyTypes.studio}</option>
+                        <option value="room">{t.common.properties.propertyTypes.room}</option>
                       </Select>
                     </div>
 
                     {/* Price Range */}
                     <div className="space-y-3">
-                      <label className="text-sm font-medium">Price Range (৳)</label>
+                      <label className="text-sm font-medium">{t.common.properties.priceRange} (৳)</label>
                       <div className="space-y-2">
                         <div className="flex gap-2">
                           <Input
@@ -291,7 +293,7 @@ function PropertiesPageContent() {
                         </div>
                         {(minRentOutOfRange || maxRentOutOfRange) && (
                           <p className="text-xs text-destructive">
-                            Price must be between {formatCurrency(rentRange.min)} and {formatCurrency(rentRange.max)}
+                            {t.common.properties.priceMustBeBetween} {formatCurrency(rentRange.min)} {t.common.properties.and} {formatCurrency(rentRange.max)}
                           </p>
                         )}
                         <RangeSlider
@@ -315,26 +317,26 @@ function PropertiesPageContent() {
 
                     {/* Bedrooms */}
                     <div className="space-y-2">
-                      <label htmlFor="bedrooms" className="text-sm font-medium">Bedrooms</label>
+                      <label htmlFor="bedrooms" className="text-sm font-medium">{t.common.properties.bedrooms}</label>
                       <Select
                         id="bedrooms"
                         value={draftFilters.bedrooms?.toString() ?? ''}
                         onChange={(event) => handleFilterChange('bedrooms', event.target.value ? Number(event.target.value) : undefined)}
                       >
-                        <option value="">Any</option>
+                        <option value="">{t.common.properties.any}</option>
                         {[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count}{count === 5 ? '+' : ''}</option>)}
                       </Select>
                     </div>
 
                     {/* Bathrooms */}
                     <div className="space-y-2">
-                      <label htmlFor="bathrooms" className="text-sm font-medium">Bathrooms</label>
+                      <label htmlFor="bathrooms" className="text-sm font-medium">{t.common.properties.bathrooms}</label>
                       <Select
                         id="bathrooms"
                         value={draftFilters.bathrooms?.toString() ?? ''}
                         onChange={(event) => handleFilterChange('bathrooms', event.target.value ? Number(event.target.value) : undefined)}
                       >
-                        <option value="">Any</option>
+                        <option value="">{t.common.properties.any}</option>
                         {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}{count === 4 ? '+' : ''}</option>)}
                       </Select>
                     </div>
@@ -382,7 +384,7 @@ function PropertiesPageContent() {
                     )}
 
                     <Button onClick={handleApplyFilters} disabled={priceRangeInvalid} className="w-full">
-                      Apply Filters
+                      {t.common.properties.applyFilters}
                     </Button>
                   </div>
                 </CardContent>
@@ -431,7 +433,7 @@ function PropertiesPageContent() {
                   {isLoading ? 'Updating results...' : `${pagination.total} properties found`}
                 </p>
                 <div className="flex items-center gap-2">
-                  <label htmlFor="sort-properties" className="whitespace-nowrap text-sm text-muted-foreground">Sort by</label>
+                  <label htmlFor="sort-properties" className="whitespace-nowrap text-sm text-muted-foreground">{t.common.properties.sortBy}</label>
                   <Select
                     id="sort-properties"
                     value={`${localSearchParams.sortBy}-${localSearchParams.sortOrder}`}
@@ -458,9 +460,9 @@ function PropertiesPageContent() {
                 </div>
               ) : properties.length === 0 ? (
                 <div className="text-center py-12">
-                  <div className="text-muted-foreground mb-4">No properties found matching your criteria</div>
+                  <div className="text-muted-foreground mb-4">{t.common.properties.noResults}</div>
                   <Button variant="outline" onClick={handleClearFilters}>
-                    Clear Filters
+                    {t.common.properties.clearFilters}
                   </Button>
                 </div>
               ) : (
@@ -550,14 +552,14 @@ function PropertiesPageContent() {
             {/* Quick Filter Chips Rail - Mobile */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 text-xs">
               {[
-                { label: 'All', active: !localSearchParams.filters?.propertyType && !localSearchParams.filters?.area, onClick: handleClearFilters },
-                { label: 'Apartment', active: localSearchParams.filters?.propertyType === 'apartment', onClick: () => {
+                { label: t.common.actions.all, active: !localSearchParams.filters?.propertyType && !localSearchParams.filters?.area, onClick: handleClearFilters },
+                { label: t.common.properties.propertyTypes.apartment, active: localSearchParams.filters?.propertyType === 'apartment', onClick: () => {
                   triggerHaptic();
                   const nextType = localSearchParams.filters?.propertyType === 'apartment' ? undefined : 'apartment';
                   handleFilterChange('propertyType', nextType as any);
                   setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, propertyType: nextType as any } }));
                 }},
-                { label: 'Flat', active: localSearchParams.filters?.propertyType === 'flat', onClick: () => {
+                { label: t.common.properties.propertyTypes.flat, active: localSearchParams.filters?.propertyType === 'flat', onClick: () => {
                   triggerHaptic();
                   const nextType = localSearchParams.filters?.propertyType === 'flat' ? undefined : 'flat';
                   handleFilterChange('propertyType', nextType as any);
@@ -602,11 +604,11 @@ function PropertiesPageContent() {
               <DialogContent className="space-y-4 max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                   <div className="flex items-center justify-between">
-                    <DialogTitle className="text-lg font-bold">Search Filters</DialogTitle>
+                    <DialogTitle className="text-lg font-bold">{t.common.properties.filters}</DialogTitle>
                     {activeFilterCount > 0 && (
                       <Button variant="ghost" size="sm" onClick={handleClearFilters} className="text-xs text-muted-foreground h-8 px-2">
                         <FilterX className="h-3.5 w-3.5 mr-1" />
-                        Clear All
+                        {t.common.properties.clear} {t.common.actions.all}
                       </Button>
                     )}
                   </div>
@@ -637,24 +639,24 @@ function PropertiesPageContent() {
 
                     {/* Property Type */}
                     <div className="space-y-2">
-                      <label htmlFor="property-type-mobile" className="text-sm font-medium">Property type</label>
+                      <label htmlFor="property-type-mobile" className="text-sm font-medium">{t.common.properties.propertyType}</label>
                       <Select
                         id="property-type-mobile"
                         value={draftFilters.propertyType ?? ''}
                         onChange={(event) => handleFilterChange('propertyType', (event.target.value || undefined) as PropertySearchFilters['propertyType'])}
                       >
-                        <option value="">Any type</option>
-                        <option value="apartment">Apartment</option>
-                        <option value="flat">Flat</option>
-                        <option value="house">House</option>
-                        <option value="studio">Studio</option>
-                        <option value="room">Room</option>
+                        <option value="">{t.common.properties.anyType}</option>
+                        <option value="apartment">{t.common.properties.propertyTypes.apartment}</option>
+                        <option value="flat">{t.common.properties.propertyTypes.flat}</option>
+                        <option value="house">{t.common.properties.propertyTypes.house}</option>
+                        <option value="studio">{t.common.properties.propertyTypes.studio}</option>
+                        <option value="room">{t.common.properties.propertyTypes.room}</option>
                       </Select>
                     </div>
 
                     {/* Price Range */}
                     <div className="space-y-3">
-                      <label className="text-sm font-medium">Price Range (৳)</label>
+                      <label className="text-sm font-medium">{t.common.properties.priceRange} (৳)</label>
                       <div className="space-y-2">
                         <div className="flex gap-2">
                           <Input
@@ -680,7 +682,7 @@ function PropertiesPageContent() {
                         </div>
                         {(minRentOutOfRange || maxRentOutOfRange) && (
                           <p className="text-xs text-destructive">
-                            Price must be between {formatCurrency(rentRange.min)} and {formatCurrency(rentRange.max)}
+                            {t.common.properties.priceMustBeBetween} {formatCurrency(rentRange.min)} {t.common.properties.and} {formatCurrency(rentRange.max)}
                           </p>
                         )}
                         <RangeSlider
@@ -777,7 +779,7 @@ function PropertiesPageContent() {
                         disabled={priceRangeInvalid}
                         className="w-full h-11 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white"
                       >
-                        Show Properties
+                        {t.common.properties.applyFilters}
                       </Button>
                     </DialogFooter>
                   </div>
@@ -787,7 +789,7 @@ function PropertiesPageContent() {
             {/* Results Header - Mobile */}
             <div className="mb-4 flex items-center justify-between">
               <p className="text-sm text-muted-foreground">
-                {isLoading ? 'Loading...' : `${pagination.total} properties`}
+                {isLoading ? t.common.messages.loading : `${pagination.total} ${t.common.properties.propertiesCount}`}
               </p>
               <Select
                 value={`${localSearchParams.sortBy}-${localSearchParams.sortOrder}`}
@@ -826,10 +828,10 @@ function PropertiesPageContent() {
                   </div>
                 ) : properties.length === 0 ? (
                   <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80 my-4">
-                    <div className="text-base font-semibold text-foreground mb-1">No properties found</div>
-                    <p className="text-xs text-muted-foreground mb-4">Try relaxing your search terms or filters</p>
+                    <div className="text-base font-semibold text-foreground mb-1">{t.common.properties.noResults}</div>
+                    <p className="text-xs text-muted-foreground mb-4">{t.common.properties.tryDifferentFilters}</p>
                     <Button variant="outline" size="sm" onClick={handleClearFilters} className="rounded-xl">
-                      Reset Filters
+                      {t.common.properties.clearFilters}
                     </Button>
                   </div>
                 ) : (

@@ -1,14 +1,18 @@
+'use client';
+
 import { Mail, Phone, MapPin } from 'lucide-react';
+import { useTranslations } from '@/i18n';
 
 export default function ContactPage() {
+  const t = useTranslations();
   return (
     <div className="container mx-auto px-4 py-12">
       <div className="max-w-3xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Contact Us</h1>
+        <h1 className="text-3xl font-bold mb-8">{t.common.footer.contact}</h1>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="bg-card rounded-lg border p-6">
-            <h2 className="text-xl font-semibold mb-4">Get in Touch</h2>
+            <h2 className="text-xl font-semibold mb-4">{t.common.footer.contact}</h2>
             <p className="text-muted-foreground mb-6">
               Have questions? We'd love to hear from you. Send us a message and we'll respond as soon as possible.
             </p>

@@ -12,11 +12,13 @@ import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { GoogleSignInButton } from '@/features/auth/google-sign-in-button';
+import { useTranslations } from '@/i18n';
 
 export default function LoginPage() {
   const { login, googleLogin } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
+  const t = useTranslations();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -28,16 +30,16 @@ export default function LoginPage() {
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email.trim()) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t.common.auth.emailRequired;
     } else if (!emailRegex.test(email)) {
-      newErrors.email = 'Please enter a valid email address';
+      newErrors.email = t.common.auth.invalidEmail;
     }
 
     // Password validation
     if (!password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = t.common.auth.passwordRequired;
     } else if (password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+      newErrors.password = t.common.auth.passwordTooShort;
     }
 
     setErrors(newErrors);
@@ -55,7 +57,7 @@ export default function LoginPage() {
 
     try {
       const user = await login({ email, password });
-      showToast('success', 'Login successful!');
+      showToast('success', t.common.auth.loginSuccess);
       // Redirect based on role
       if (user.role === 'tenant') {
         router.push('/tenant/dashboard');
@@ -67,7 +69,7 @@ export default function LoginPage() {
         router.push('/');
       }
     } catch (error: any) {
-      showToast('error', error.message || 'Login failed. Please try again.');
+      showToast('error', error.message || t.common.auth.loginFailed);
     } finally {
       setIsLoading(false);
     }
@@ -76,7 +78,7 @@ export default function LoginPage() {
   const handleGoogleCredential = async (credential: string) => {
     try {
       const user = await googleLogin(credential);
-      showToast('success', 'Google login successful!');
+      showToast('success', t.common.auth.googleLoginSuccess);
       if (user.role === 'tenant') {
         router.push('/tenant/dashboard');
       } else if (user.role === 'landlord') {
@@ -87,7 +89,7 @@ export default function LoginPage() {
         router.push('/');
       }
     } catch (error: any) {
-      const errorMessage = error.message || 'Google login failed. Please try again.';
+      const errorMessage = error.message || t.common.auth.googleLoginFailed;
       showToast('error', errorMessage);
     }
   };
@@ -100,21 +102,21 @@ export default function LoginPage() {
             <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground mx-auto mb-4">
               <Building2 className="h-8 w-8" />
             </div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">Welcome Back</h1>
-            <p className="text-muted-foreground">Sign in to your Basha Vara account</p>
+            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.auth.welcomeBack}</h1>
+            <p className="text-muted-foreground">{t.common.auth.signInSubtitle}</p>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>Sign In</CardTitle>
+              <CardTitle>{t.common.auth.signIn}</CardTitle>
               <CardDescription>
-                Enter your email and password to access your account
+                {t.common.auth.signInDescription}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">{t.common.auth.email}</Label>
                   <Input
                     id="email"
                     type="email"
@@ -130,7 +132,7 @@ export default function LoginPage() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">{t.common.auth.password}</Label>
                   <Input
                     id="password"
                     type="password"
@@ -149,14 +151,14 @@ export default function LoginPage() {
                 <div className="flex items-center justify-between text-sm">
                   <label className="flex items-center">
                     <input type="checkbox" className="mr-2" />
-                    Remember me
+                    {t.common.auth.rememberMe}
                   </label>
                   <Link href="/forgot-password" className="text-primary hover:underline">
-                    Forgot password?
+                    {t.common.auth.forgotPassword}
                   </Link>
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Signing in...' : 'Sign In'}
+                  {isLoading ? t.common.auth.signingIn : t.common.auth.signIn}
                 </Button>
               </form>
 
@@ -166,12 +168,12 @@ export default function LoginPage() {
                     <span className="w-full border-t border-border" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                    <span className="bg-card px-2 text-muted-foreground">{t.common.auth.orContinueWith}</span>
                   </div>
                 </div>
                 {!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID === 'your-google-client-id.apps.googleusercontent.com' ? (
                   <p className="text-xs text-muted-foreground mt-2 text-center">
-                    Google login not configured. Use email/password instead.
+                    {t.common.auth.googleNotConfigured}
                   </p>
                 ) : (
                   <GoogleSignInButton
@@ -187,9 +189,9 @@ export default function LoginPage() {
           </Card>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">Don't have an account? </span>
+            <span className="text-muted-foreground">{t.common.auth.dontHaveAccount} </span>
             <Link href="/register" className="text-primary hover:underline font-medium">
-              Sign up
+              {t.common.auth.signUp}
             </Link>
           </div>
         </div>

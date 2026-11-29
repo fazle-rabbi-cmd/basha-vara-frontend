@@ -15,12 +15,14 @@ import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
 import { TenantRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
+import { useTranslations } from '@/i18n';
 
 export default function TenantDashboardPage() {
   const { user } = useAuth();
   const { visits, fetchVisits } = useVisits(user?.id || '', 'tenant');
   const { applications, fetchApplications } = useApplications(user?.id || '', 'tenant');
   const { favourites, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const t = useTranslations();
   const [isLoading, setIsLoading] = useState(true);
   const [visitsWithProperties, setVisitsWithProperties] = useState<any[]>([]);
   const [applicationsWithProperties, setApplicationsWithProperties] = useState<any[]>([]);
@@ -114,99 +116,78 @@ export default function TenantDashboardPage() {
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              Welcome back, {user?.name}!
+              {t.common.dashboard.welcome}, {user?.name}!
             </h1>
             <p className="text-muted-foreground">
               Here&apos;s what&apos;s happening with your rental journey
             </p>
           </div>
 
-        {/* Stats Cards */}
+        {/* Stats Cards - Clickable */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
-          <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-shadow">
-            <CardContent className="p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Saved Homes</p>
-                  <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">{favourites.length}</p>
+          <Link href="/tenant/favourites" className="group">
+            <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.saved}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{favourites.length}</p>
+                  </div>
+                  <div className="h-11 w-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Heart className="h-6 w-6" />
+                  </div>
                 </div>
-                <div className="h-11 w-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-                  <Heart className="h-6 w-6" />
+              </CardContent>
+            </Card>
+          </Link>
+          <Link href="/tenant/visits" className="group">
+            <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.visitRequests}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
+                  </div>
+                  <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Calendar className="h-6 w-6" />
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-shadow">
-            <CardContent className="p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Visit Requests</p>
-                  <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">{pendingVisits}</p>
+              </CardContent>
+            </Card>
+          </Link>
+          <Link href="/tenant/applications" className="group">
+            <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.applications}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
+                  </div>
+                  <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <FileText className="h-6 w-6" />
+                  </div>
                 </div>
-                <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                  <Calendar className="h-6 w-6" />
+              </CardContent>
+            </Card>
+          </Link>
+          <Link href="/properties" className="group">
+            <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.browse}</p>
+                    <p className="text-xs font-bold text-teal-600 dark:text-teal-400 group-hover:text-primary transition-colors">
+                      {t.common.nav.browse} →
+                    </p>
+                  </div>
+                  <div className="h-11 w-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Search className="h-6 w-6" />
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-shadow">
-            <CardContent className="p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Applications</p>
-                  <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">{pendingApplications}</p>
-                </div>
-                <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                  <FileText className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-shadow">
-            <CardContent className="p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Explore</p>
-                  <Link href="/properties" className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline">
-                    Browse All →
-                  </Link>
-                </div>
-                <div className="h-11 w-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <Search className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
-
-        {/* Quick Actions */}
-        <Card className="mb-8">
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Button asChild variant="outline" className="h-20 flex-col">
-                <Link href="/properties">
-                  <Search className="h-6 w-6 mb-2" />
-                  <span>Browse Properties</span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="h-20 flex-col">
-                <Link href="/tenant/favourites">
-                  <Heart className="h-6 w-6 mb-2" />
-                  <span>View Saved</span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="h-20 flex-col">
-                <Link href="/tenant/visits">
-                  <Calendar className="h-6 w-6 mb-2" />
-                  <span>My Visits</span>
-                </Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Recent Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -214,16 +195,16 @@ export default function TenantDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Visit Requests</CardTitle>
+                <CardTitle>{t.common.dashboard.recentVisits}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/tenant/visits">View All</Link>
+                  <Link href="/tenant/visits">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {visitsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No visit requests yet
+                  {t.common.dashboard.noVisits}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -256,16 +237,16 @@ export default function TenantDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Applications</CardTitle>
+                <CardTitle>{t.common.dashboard.applications}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/tenant/applications">View All</Link>
+                  <Link href="/tenant/applications">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {applicationsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No applications yet
+                  {t.common.dashboard.noApplications}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -301,16 +282,16 @@ export default function TenantDashboardPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold text-foreground mb-1">
-                  Ready to find your new home?
+                  {t.common.dashboard.readyToFind}
                 </h3>
                 <p className="text-muted-foreground">
-                  Browse thousands of properties across Bangladesh
+                  {t.common.dashboard.browseProperties}
                 </p>
               </div>
               <Button asChild size="lg">
                 <Link href="/properties">
                   <MapPin className="h-5 w-5 mr-2" />
-                  Browse Properties
+                  {t.common.nav.browse}
                 </Link>
               </Button>
             </div>

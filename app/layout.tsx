@@ -4,12 +4,15 @@ import "./globals.css";
 import { AuthProvider } from "@/features/auth/auth-context";
 import { ToastProvider } from "@/components/shared/toast";
 import { ThemeProvider } from "@/components/shared/theme-provider";
+import { LocaleProvider } from "@/components/shared/language-provider";
 import { UpdateModal } from "@/components/shared/update-modal";
 import { StartupSplash } from "@/components/shared/startup-splash";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
 import { PushNotificationsProvider } from "@/lib/push-notifications/push-notifications-provider";
 import { CapacitorNativeProvider } from "@/components/shared/capacitor-native-provider";
 import { PlatformProvider } from "@/lib/platform/platform-context";
+import { ChatWidget } from "@/components/features/messaging/chat-widget";
+import { ChatWidgetProvider } from "@/components/features/messaging/chat-widget-context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -71,21 +74,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <PushNotificationsProvider>
-                <PlatformProvider>
-                  <CapacitorNativeProvider>
-                    <ErrorBoundary>
-                      <StartupSplash />
-                      {children}
-                      <UpdateModal />
-                    </ErrorBoundary>
-                  </CapacitorNativeProvider>
-                </PlatformProvider>
-              </PushNotificationsProvider>
-            </ToastProvider>
-          </AuthProvider>
+          <LocaleProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <PushNotificationsProvider>
+                  <PlatformProvider>
+                    <CapacitorNativeProvider>
+                      <ErrorBoundary>
+                        <ChatWidgetProvider>
+                          <StartupSplash />
+                          {children}
+                          <UpdateModal />
+                          <ChatWidget />
+                        </ChatWidgetProvider>
+                      </ErrorBoundary>
+                    </CapacitorNativeProvider>
+                  </PlatformProvider>
+                </PushNotificationsProvider>
+              </ToastProvider>
+            </AuthProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

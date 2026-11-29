@@ -1,6 +1,7 @@
 'use client';
 
 import { PageLayout } from '@/components/layout/page-layout';
+import { useLocale } from '@/components/shared/language-provider';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,10 +29,13 @@ import {
   Moon,
   Sun,
   AlertTriangle,
+  Languages,
   FileText,
   DollarSign,
   ShieldCheck,
-  ChevronDown
+  ChevronDown,
+  TrendingUp,
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
@@ -43,12 +47,14 @@ import React from 'react';
 import { UserDocumentUpload, UserDocumentType } from '@/components/shared/user-document-upload';
 import { TenantProfileForm } from '@/components/features/profile/tenant-profile-form';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 
 function SettingsPageContent() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, refreshUser, userVersion } = useAuth();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const t = useTranslations();
   const [activeTab, setActiveTab] = useState('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -57,6 +63,12 @@ function SettingsPageContent() {
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [menuCollapsed, setMenuCollapsed] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [completionPercentage, setCompletionPercentage] = useState(0);
+  const [completionDetails, setCompletionDetails] = useState<{
+    completed: string[];
+    missing: string[];
+  }>({ completed: [], missing: [] });
+  const [showAllMissing, setShowAllMissing] = useState(false);
 
   // Profile settings
   const [profileData, setProfileData] = useState({
@@ -95,6 +107,9 @@ function SettingsPageContent() {
   // Theme settings
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
 
+  // Language settings
+  const { locale, setLocale } = useLocale();
+
   // Password change
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -108,18 +123,18 @@ function SettingsPageContent() {
   useEffect(() => {
     if (user) {
       setTabs([
-        { id: 'profile', label: 'Profile', icon: User },
-        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: 'Tenant Details', icon: User }] : []),
-        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: 'Documents', icon: FileText }] : []),
-        { id: 'location', label: 'Location', icon: MapPin },
-        { id: 'notifications', label: 'Notifications', icon: Bell },
-        { id: 'privacy', label: 'Privacy', icon: Shield },
-        { id: 'security', label: 'Security', icon: Lock },
-        { id: 'appearance', label: 'Appearance', icon: Globe },
-        { id: 'account', label: 'Account', icon: Settings },
+        { id: 'profile', label: t.common.settings.profile, icon: User },
+        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: t.common.settings.tenantDetails, icon: User }] : []),
+        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: t.common.settings.documents, icon: FileText }] : []),
+        { id: 'location', label: t.common.settings.location, icon: MapPin },
+        { id: 'notifications', label: t.common.settings.notifications, icon: Bell },
+        { id: 'privacy', label: t.common.settings.privacy, icon: Shield },
+        { id: 'security', label: t.common.settings.security, icon: Lock },
+        { id: 'appearance', label: t.common.settings.appearance, icon: Globe },
+        { id: 'account', label: t.common.settings.account, icon: Settings },
       ]);
     }
-  }, [user]);
+  }, [user, t]);
 
   useEffect(() => {
     if (user) {
@@ -155,6 +170,26 @@ function SettingsPageContent() {
     }
   }, [searchParams, activeTab]);
 
+  // Fetch profile completion
+  const fetchCompletion = async () => {
+    try {
+      const response = await apiClient.users.getProfileCompletion();
+      setCompletionPercentage(response.percentage);
+      setCompletionDetails({
+        completed: response.completed,
+        missing: response.missing,
+      });
+    } catch (error) {
+      console.error('Failed to fetch completion:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchCompletion();
+    }
+  }, [user, userVersion]);
+
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -164,6 +199,8 @@ function SettingsPageContent() {
         phone: profileData.phone,
         avatarUrl: profileData.photoUrl,
       });
+      await refreshUser();
+      await fetchCompletion();
       showToast('success', 'Profile updated successfully');
     } catch (error) {
       showToast('error', 'Failed to update profile');
@@ -274,6 +311,11 @@ function SettingsPageContent() {
     showToast('success', `Theme set to ${newTheme}`);
   };
 
+  const handleLocaleChange = (newLocale: 'en' | 'bn') => {
+    setLocale(newLocale);
+    showToast('success', `Language set to ${newLocale === 'en' ? 'English' : 'Bangla'}`);
+  };
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -340,11 +382,85 @@ function SettingsPageContent() {
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-2">Settings</h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.settings.title}</h1>
             <p className="text-muted-foreground">
-              Manage your account settings and preferences
+              {t.common.settings.description}
             </p>
           </div>
+
+          {/* Profile Completion Card - Shows overall completion across all sections */}
+          <Card className="mb-6 border-primary/20">
+            <CardContent className="p-6">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-6">
+                <div className="flex-shrink-0 flex flex-col items-center">
+                  <div className="relative w-24 h-24">
+                    <svg className="w-24 h-24 transform -rotate-90">
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="40"
+                        stroke="currentColor"
+                        strokeWidth="8"
+                        fill="none"
+                        className="text-muted"
+                      />
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="40"
+                        stroke="currentColor"
+                        strokeWidth="8"
+                        fill="none"
+                        strokeDasharray={`${2 * Math.PI * 40}`}
+                        strokeDashoffset={`${2 * Math.PI * 40 * (1 - completionPercentage / 100)}`}
+                        strokeLinecap="round"
+                        className="text-primary transition-all duration-1000 ease-out"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-2xl font-bold text-foreground">{completionPercentage}%</span>
+                    </div>
+                  </div>
+                  {completionPercentage === 100 && (
+                    <div className="flex items-center gap-1 text-emerald-600 mt-2">
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span className="text-sm font-semibold">Complete!</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-2">
+                    <TrendingUp className="h-5 w-5 text-primary" />
+                    <h3 className="text-lg font-semibold text-foreground">Profile Completion</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Complete your profile to increase visibility and get better matches
+                  </p>
+                  {completionPercentage < 100 && (
+                    <div className="text-sm">
+                      <div className="text-muted-foreground mb-2">Still missing:</div>
+                      <div className="flex flex-wrap gap-1">
+                        {completionDetails.missing.slice(0, showAllMissing ? undefined : 3).map((item) => (
+                          <Badge key={item} variant="outline" className="text-xs">
+                            {item}
+                          </Badge>
+                        ))}
+                        {completionDetails.missing.length > 3 && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs cursor-pointer hover:bg-primary/10"
+                            onClick={() => setShowAllMissing(!showAllMissing)}
+                          >
+                            {showAllMissing ? 'Show less' : `+${completionDetails.missing.length - 3} more`}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Sidebar */}
@@ -393,8 +509,8 @@ function SettingsPageContent() {
               {activeTab === 'profile' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Profile Settings</CardTitle>
-                    <CardDescription>Update your personal information</CardDescription>
+                    <CardTitle>{t.common.settings.profileSettings}</CardTitle>
+                    <CardDescription>{t.common.settings.profileSettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleProfileSave} className="space-y-6">
@@ -495,7 +611,10 @@ function SettingsPageContent() {
               )}
 
               {activeTab === 'tenant-profile' && user?.roles?.includes('tenant') && (
-                <TenantProfileForm onSave={() => showToast('success', 'Tenant profile updated!')} />
+                <TenantProfileForm onSave={async () => {
+                  await refreshUser();
+                  showToast('success', 'Tenant profile updated!');
+                }} />
               )}
 
               {activeTab === 'documents' && user?.roles?.includes('tenant') && (
@@ -594,8 +713,8 @@ function SettingsPageContent() {
               {activeTab === 'location' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Location Settings</CardTitle>
-                    <CardDescription>Manage your location preferences</CardDescription>
+                    <CardTitle>{t.common.settings.locationSettings}</CardTitle>
+                    <CardDescription>{t.common.settings.locationSettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleLocationSave} className="space-y-6">
@@ -739,8 +858,8 @@ function SettingsPageContent() {
               {activeTab === 'privacy' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Privacy Settings</CardTitle>
-                    <CardDescription>Control your data visibility</CardDescription>
+                    <CardTitle>{t.common.settings.privacySettings}</CardTitle>
+                    <CardDescription>{t.common.settings.privacySettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="flex items-center justify-between">
@@ -793,8 +912,8 @@ function SettingsPageContent() {
               {activeTab === 'security' && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Security Settings</CardTitle>
-                    <CardDescription>Manage your account security</CardDescription>
+                    <CardTitle>{t.common.settings.securitySettings}</CardTitle>
+                    <CardDescription>{t.common.settings.securitySettingsDesc}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <form onSubmit={handlePasswordChange} className="space-y-4">
@@ -917,12 +1036,26 @@ function SettingsPageContent() {
 
                     <Separator />
 
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Language</h3>
-                        <p className="text-sm text-muted-foreground">Select your preferred language</p>
+                    <div className="space-y-2">
+                      <Label>Language</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          type="button"
+                          variant={locale === 'en' ? 'default' : 'outline'}
+                          onClick={() => handleLocaleChange('en')}
+                        >
+                          <Globe className="h-4 w-4 mr-2" />
+                          English
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={locale === 'bn' ? 'default' : 'outline'}
+                          onClick={() => handleLocaleChange('bn')}
+                        >
+                          <Languages className="h-4 w-4 mr-2" />
+                          বাংলা
+                        </Button>
                       </div>
-                      <Badge variant="outline">Coming Soon</Badge>
                     </div>
                   </CardContent>
                 </Card>

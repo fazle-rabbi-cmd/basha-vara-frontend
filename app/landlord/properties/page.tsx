@@ -51,6 +51,9 @@ const initialFormData = {
   bedrooms: '3',
   bathrooms: '2',
   size: '1400',
+  floor: '',
+  totalFloors: '',
+  balconyCount: '',
   address: '',
   area: '',
   city: 'Dhaka',
@@ -130,6 +133,9 @@ function LandlordPropertiesContent() {
         bedrooms: property.bedrooms.toString(),
         bathrooms: property.bathrooms.toString(),
         size: property.size?.toString() || '1400',
+        floor: property.floor !== undefined && property.floor !== null ? property.floor.toString() : '',
+        totalFloors: property.totalFloors !== undefined && property.totalFloors !== null ? property.totalFloors.toString() : '',
+        balconyCount: property.balconyCount !== undefined && property.balconyCount !== null ? property.balconyCount.toString() : '',
         address: property.address,
         area: property.area,
         city: property.city || 'Dhaka',
@@ -194,10 +200,13 @@ function LandlordPropertiesContent() {
         description: formData.description || 'Spacious rental unit in prime residential neighborhood.',
         propertyType: formData.propertyType,
         rentAmount: Number(formData.rent),
-        depositAmount: formData.deposit ? Number(formData.deposit) : undefined,
+        depositAmount: formData.deposit ? Number(formData.deposit) : null,
         bedrooms: Number(formData.bedrooms),
         bathrooms: Number(formData.bathrooms),
         areaSqft: Number(formData.size),
+        floor: formData.floor ? Number(formData.floor) : null,
+        totalFloors: formData.totalFloors ? Number(formData.totalFloors) : null,
+        balconyCount: formData.balconyCount ? Number(formData.balconyCount) : null,
         addressLine: formData.address,
         area: formData.area,
         lat: formData.lat,
@@ -263,10 +272,13 @@ function LandlordPropertiesContent() {
         description: formData.description || 'Spacious rental unit in prime residential neighborhood.',
         propertyType: formData.propertyType,
         rentAmount: Number(formData.rent),
-        depositAmount: formData.deposit ? Number(formData.deposit) : undefined,
+        depositAmount: formData.deposit ? Number(formData.deposit) : null,
         bedrooms: Number(formData.bedrooms),
         bathrooms: Number(formData.bathrooms),
         areaSqft: Number(formData.size),
+        floor: formData.floor ? Number(formData.floor) : null,
+        totalFloors: formData.totalFloors ? Number(formData.totalFloors) : null,
+        balconyCount: formData.balconyCount ? Number(formData.balconyCount) : null,
         addressLine: formData.address,
         area: formData.area,
         lat: formData.lat,
@@ -508,6 +520,51 @@ function LandlordPropertiesContent() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="floor">Floor Level</Label>
+                      <Input
+                        id="floor"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="e.g. 4 (4th floor)"
+                        className={inputMobileClass}
+                        value={formData.floor}
+                        onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="totalFloors">Total Floors in Building</Label>
+                      <Input
+                        id="totalFloors"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        placeholder="e.g. 7"
+                        className={inputMobileClass}
+                        value={formData.totalFloors}
+                        onChange={(e) => setFormData({ ...formData, totalFloors: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="balconyCount">Number of Balconies</Label>
+                      <Input
+                        id="balconyCount"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="e.g. 2"
+                        className={inputMobileClass}
+                        value={formData.balconyCount}
+                        onChange={(e) => setFormData({ ...formData, balconyCount: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5 min-w-0">
                       <Label htmlFor="area">Area / Thana *</Label>
@@ -585,6 +642,252 @@ function LandlordPropertiesContent() {
                     onChange={(ids) => setFormData({ ...formData, amenityIds: ids })}
                     disabled={isSubmitting}
                   />
+
+                  {/* Tenant Preferences */}
+                  <div className="space-y-4 pt-4 border-t">
+                    <h3 className="font-semibold text-lg">Tenant Preferences</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Set preferences for tenants (optional - leave as "Any" for no restrictions)
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="allowedOccupation">Allowed Occupation</Label>
+                        <Select
+                          id="allowedOccupation"
+                          value={formData.allowedOccupation}
+                          onChange={(e) => setFormData({ ...formData, allowedOccupation: e.target.value })}
+                        >
+                          <option value="ANY">Any</option>
+                          <option value="STUDENT">Student only</option>
+                          <option value="WORKING">Working professional only</option>
+                          <option value="BOTH">Student or Working</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="allowedMaritalStatus">Allowed Marital Status</Label>
+                        <Select
+                          id="allowedMaritalStatus"
+                          value={formData.allowedMaritalStatus}
+                          onChange={(e) => setFormData({ ...formData, allowedMaritalStatus: e.target.value })}
+                        >
+                          <option value="ANY">Any</option>
+                          <option value="SINGLE">Single only</option>
+                          <option value="MARRIED">Married only</option>
+                          <option value="DIVORCED">Divorced only</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="allowedFamilyType">Family Type</Label>
+                        <Select
+                          id="allowedFamilyType"
+                          value={formData.allowedFamilyType}
+                          onChange={(e) => setFormData({ ...formData, allowedFamilyType: e.target.value })}
+                        >
+                          <option value="ANY">Any</option>
+                          <option value="FAMILY">Family only</option>
+                          <option value="BACHELOR">Bachelor only</option>
+                          <option value="SUBLET">Sublet only</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="maxFamilySize">Max Family Size</Label>
+                        <Input
+                          id="maxFamilySize"
+                          type="number"
+                          min="1"
+                          placeholder="e.g., 4"
+                          value={formData.maxFamilySize}
+                          onChange={(e) => setFormData({ ...formData, maxFamilySize: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="maxOccupancy">Max Occupancy</Label>
+                        <Input
+                          id="maxOccupancy"
+                          type="number"
+                          min="1"
+                          placeholder="Total people allowed (e.g., 5)"
+                          value={formData.maxOccupancy}
+                          onChange={(e) => setFormData({ ...formData, maxOccupancy: e.target.value })}
+                        />
+                        <p className="text-xs text-muted-foreground">Including children</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="preferredGender">Preferred Gender</Label>
+                        <Select
+                          id="preferredGender"
+                          value={formData.preferredGender}
+                          onChange={(e) => setFormData({ ...formData, preferredGender: e.target.value })}
+                        >
+                          <option value="ANY">Any</option>
+                          <option value="MALE">Male only</option>
+                          <option value="FEMALE">Female only</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="minReturnTime">Min Return Time</Label>
+                        <Input
+                          id="minReturnTime"
+                          type="time"
+                          value={formData.minReturnTime}
+                          onChange={(e) => {
+                            setFormData({ ...formData, minReturnTime: e.target.value });
+                            if (!formData.strictReturnTime) {
+                              setFormData({ ...formData, strictReturnTime: true, minReturnTime: e.target.value });
+                            }
+                          }}
+                          className={!formData.strictReturnTime ? 'opacity-50' : ''}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Tenant must return by this time
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Children Age Preferences */}
+                    <div className="space-y-3">
+                      <h4 className="font-medium text-sm">Children Age Restrictions</h4>
+                      <p className="text-xs text-muted-foreground">
+                        Set age restrictions for children (optional - leave empty for no restrictions)
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="minChildrenAge">Min Child Age</Label>
+                          <Input
+                            id="minChildrenAge"
+                            type="number"
+                            min="0"
+                            placeholder="e.g., 2"
+                            value={formData.minChildrenAge}
+                            onChange={(e) => setFormData({ ...formData, minChildrenAge: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="maxChildrenAge">Max Child Age</Label>
+                          <Input
+                            id="maxChildrenAge"
+                            type="number"
+                            min="0"
+                            placeholder="e.g., 17"
+                            value={formData.maxChildrenAge}
+                            onChange={(e) => setFormData({ ...formData, maxChildrenAge: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id="allowInfants"
+                            checked={formData.allowInfants}
+                            onChange={(e) => setFormData({ ...formData, allowInfants: e.target.checked })}
+                            className="h-4 w-4 accent-primary border-2 border-input rounded"
+                          />
+                          <Label htmlFor="allowInfants" className="text-sm">Infants (0-2)</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id="allowToddlers"
+                            checked={formData.allowToddlers}
+                            onChange={(e) => setFormData({ ...formData, allowToddlers: e.target.checked })}
+                            className="h-4 w-4 accent-primary border-2 border-input rounded"
+                          />
+                          <Label htmlFor="allowToddlers" className="text-sm">Toddlers (2-5)</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id="allowSchoolAge"
+                            checked={formData.allowSchoolAge}
+                            onChange={(e) => setFormData({ ...formData, allowSchoolAge: e.target.checked })}
+                            className="h-4 w-4 accent-primary border-2 border-input rounded"
+                          />
+                          <Label htmlFor="allowSchoolAge" className="text-sm">School Age (6-12)</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id="allowTeens"
+                            checked={formData.allowTeens}
+                            onChange={(e) => setFormData({ ...formData, allowTeens: e.target.checked })}
+                            className="h-4 w-4 accent-primary border-2 border-input rounded"
+                          />
+                          <Label htmlFor="allowTeens" className="text-sm">Teens (13-17)</Label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quiet Hours */}
+                    <div className="space-y-3">
+                      <h4 className="font-medium text-sm">Quiet Hours</h4>
+                      <p className="text-xs text-muted-foreground">
+                        Set quiet hours when noise should be minimized (optional)
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="quietHoursStart">Quiet Hours Start</Label>
+                          <Input
+                            id="quietHoursStart"
+                            type="time"
+                            value={formData.quietHoursStart}
+                            onChange={(e) => setFormData({ ...formData, quietHoursStart: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="quietHoursEnd">Quiet Hours End</Label>
+                          <Input
+                            id="quietHoursEnd"
+                            type="time"
+                            value={formData.quietHoursEnd}
+                            onChange={(e) => setFormData({ ...formData, quietHoursEnd: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          id="allowPets"
+                          checked={formData.allowPets}
+                          onChange={(e) => setFormData({ ...formData, allowPets: e.target.checked })}
+                          className="h-4 w-4 accent-primary border-2 border-input rounded"
+                        />
+                        <Label htmlFor="allowPets">Allow pets</Label>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          id="allowSmoking"
+                          checked={formData.allowSmoking}
+                          onChange={(e) => setFormData({ ...formData, allowSmoking: e.target.checked })}
+                          className="h-4 w-4 accent-primary border-2 border-input rounded"
+                        />
+                        <Label htmlFor="allowSmoking">Allow smoking</Label>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          id="strictReturnTime"
+                          checked={formData.strictReturnTime}
+                          onChange={(e) => setFormData({ ...formData, strictReturnTime: e.target.checked })}
+                          className="h-4 w-4 accent-primary border-2 border-input rounded"
+                        />
+                        <Label htmlFor="strictReturnTime">Enforce return time</Label>
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="space-y-1.5">
                     <Label htmlFor="status">Property Status</Label>
@@ -775,6 +1078,51 @@ function LandlordPropertiesContent() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="floor">Floor Level</Label>
+                      <Input
+                        id="floor"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="e.g. 4 (4th floor)"
+                        className={inputMobileClass}
+                        value={formData.floor}
+                        onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="totalFloors">Total Floors in Building</Label>
+                      <Input
+                        id="totalFloors"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        placeholder="e.g. 7"
+                        className={inputMobileClass}
+                        value={formData.totalFloors}
+                        onChange={(e) => setFormData({ ...formData, totalFloors: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="balconyCount">Number of Balconies</Label>
+                      <Input
+                        id="balconyCount"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="e.g. 2"
+                        className={inputMobileClass}
+                        value={formData.balconyCount}
+                        onChange={(e) => setFormData({ ...formData, balconyCount: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5 min-w-0">
                       <Label htmlFor="area">Area / Thana *</Label>
@@ -947,8 +1295,13 @@ function LandlordPropertiesContent() {
                           id="minReturnTime"
                           type="time"
                           value={formData.minReturnTime}
-                          onChange={(e) => setFormData({ ...formData, minReturnTime: e.target.value })}
-                          disabled={!formData.strictReturnTime}
+                          onChange={(e) => {
+                            setFormData({ ...formData, minReturnTime: e.target.value });
+                            if (!formData.strictReturnTime) {
+                              setFormData({ ...formData, strictReturnTime: true, minReturnTime: e.target.value });
+                            }
+                          }}
+                          className={!formData.strictReturnTime ? 'opacity-50' : ''}
                         />
                         <p className="text-xs text-muted-foreground">
                           Tenant must return by this time

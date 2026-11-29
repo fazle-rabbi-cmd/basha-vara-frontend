@@ -58,6 +58,8 @@ export type ApplicationStatus = 'submitted' | 'under_review' | 'shortlisted' | '
 
 export type VisitStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
 
+export type VisitType = 'IN_PERSON' | 'VIDEO_CALL';
+
 export type NotificationType =
   | 'visit_requested'
   | 'visit_accepted'
@@ -102,9 +104,7 @@ export interface LandlordProfile {
   userId: string;
   businessName?: string;
   description?: string;
-  verified: boolean;
   totalListings: number;
-  responseRate: number;
   averageRating?: number;
   createdAt: Date;
   updatedAt: Date;
@@ -113,10 +113,8 @@ export interface LandlordProfile {
 export interface TenantProfile {
   id: string;
   userId: string;
-  preferredLocations?: string[];
   budgetMin?: number;
   budgetMax?: number;
-  preferredPropertyTypes?: PropertyType[];
   // Personal Details
   occupation?: string;
   maritalStatus?: string;
@@ -165,6 +163,7 @@ export interface Property {
   address: string;
   area: string; // e.g., "Dhanmondi", "Gulshan"
   city?: string;
+  district?: string;
   rent: number; // Monthly rent in BDT
   deposit?: number;
   size?: number; // Square feet
@@ -172,6 +171,7 @@ export interface Property {
   bathrooms: number;
   floor?: number;
   totalFloors?: number;
+  balconyCount?: number;
   availableFrom: Date;
   status: ListingStatus;
   amenities: Amenity[];
@@ -203,6 +203,18 @@ export interface Property {
   quietHoursStart?: string;
   quietHoursEnd?: string;
   preferredGender?: string;
+  landlord?: {
+    id: string;
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    avatarUrl?: string;
+  };
+  documents?: Array<{
+    id: string;
+    name: string;
+    url: string;
+  }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -222,9 +234,15 @@ export interface VisitRequest {
   requestedDate: Date;
   requestedTime: string;
   status: VisitStatus;
+  visitType?: VisitType;
+  message?: string;
+  guestCount?: number;
+  contactPhone?: string;
   notes?: string;
   tokenHoldAmount?: number;
   tokenHoldExpiresAt?: Date;
+  tenantOtp?: string;
+  landlordOtp?: string;
   landlordOtpVerifiedAt?: Date;
   tenantOtpVerifiedAt?: Date;
   visitVerifiedAt?: Date;
@@ -238,6 +256,7 @@ export interface RentalApplication {
   tenantId: string;
   landlordId: string;
   status: ApplicationStatus;
+  coverNote?: string;
   coverLetter?: string;
   moveInDate?: Date;
   proposedRent?: number;
@@ -331,6 +350,7 @@ export interface CreatePropertyDto {
   areaSqft?: number;
   floor?: number;
   totalFloors?: number;
+  balconyCount?: number;
   addressLine: string;
   area: string;
   city?: string;
@@ -349,6 +369,7 @@ export interface UpdatePropertyDto {
   areaSqft?: number;
   floor?: number;
   totalFloors?: number;
+  balconyCount?: number;
   addressLine?: string;
   area?: string;
   city?: string;

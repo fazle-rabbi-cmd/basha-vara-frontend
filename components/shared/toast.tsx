@@ -22,9 +22,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast = useCallback((type: ToastType, message: string, duration = 3000) => {
-    const id = `toast-${Date.now()}`;
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const newToast: Toast = { id, type, message, duration };
-    
+
     setToasts(prev => [...prev, newToast]);
 
     setTimeout(() => {
@@ -44,7 +44,7 @@ const ToastContainer = React.memo(function ToastContainer({ toasts }: { toasts: 
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-96" role="region" aria-live="polite" aria-label="Notifications">
+    <div className="fixed bottom-4 right-4 left-4 z-[200] flex flex-col gap-2 sm:left-auto sm:w-96" role="region" aria-live="polite" aria-label="Notifications">
       {toasts.map(toast => (
         <ToastItem key={toast.id} toast={toast} />
       ))}

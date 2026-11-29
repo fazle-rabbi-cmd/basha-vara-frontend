@@ -77,13 +77,15 @@ export function normalizeProperty(raw: any): Property {
     address: raw.addressLine || raw.address || '',
     area: raw.area || '',
     city: raw.city || undefined,
+    district: raw.district || undefined,
     rent: Number(raw.rentAmount ?? raw.rent ?? 0),
-    deposit: raw.depositAmount !== null && raw.depositAmount !== undefined ? Number(raw.depositAmount) : undefined,
+    deposit: raw.depositAmount !== null && raw.depositAmount !== undefined ? Number(raw.depositAmount) : (raw.deposit !== null && raw.deposit !== undefined ? Number(raw.deposit) : undefined),
     size: raw.areaSqft ?? raw.size,
     bedrooms: Number(raw.bedrooms || 1),
     bathrooms: Number(raw.bathrooms || 1),
-    floor: raw.floor,
-    totalFloors: raw.totalFloors,
+    floor: raw.floor !== null && raw.floor !== undefined ? Number(raw.floor) : undefined,
+    totalFloors: raw.totalFloors !== null && raw.totalFloors !== undefined ? Number(raw.totalFloors) : undefined,
+    balconyCount: raw.balconyCount !== null && raw.balconyCount !== undefined ? Number(raw.balconyCount) : undefined,
     lat: raw.lat ?? undefined,
     lng: raw.lng ?? undefined,
     lockedByVisitId: raw.lockedByVisitId,
@@ -92,8 +94,37 @@ export function normalizeProperty(raw: any): Property {
     status: normalizeListingStatus(raw.status),
     amenities: (raw.amenities || []).map((a: any) => (a.amenity ? a.amenity : a)),
     photos: raw.photos || [],
+    rules: Array.isArray(raw.rules) ? raw.rules : [],
+    preferences: Array.isArray(raw.preferences) ? raw.preferences : [],
     viewCount: Number(raw.viewCount || 0),
     favouriteCount: Number(raw.favouriteCount || 0),
+    // Landlord Preferences & Rules
+    allowedOccupation: raw.allowedOccupation || undefined,
+    allowedMaritalStatus: raw.allowedMaritalStatus || undefined,
+    allowedFamilyType: raw.allowedFamilyType || undefined,
+    maxFamilySize: raw.maxFamilySize !== null && raw.maxFamilySize !== undefined ? Number(raw.maxFamilySize) : undefined,
+    maxOccupancy: raw.maxOccupancy !== null && raw.maxOccupancy !== undefined ? Number(raw.maxOccupancy) : undefined,
+    minChildrenAge: raw.minChildrenAge !== null && raw.minChildrenAge !== undefined ? Number(raw.minChildrenAge) : undefined,
+    maxChildrenAge: raw.maxChildrenAge !== null && raw.maxChildrenAge !== undefined ? Number(raw.maxChildrenAge) : undefined,
+    allowInfants: raw.allowInfants !== undefined && raw.allowInfants !== null ? Boolean(raw.allowInfants) : undefined,
+    allowToddlers: raw.allowToddlers !== undefined && raw.allowToddlers !== null ? Boolean(raw.allowToddlers) : undefined,
+    allowSchoolAge: raw.allowSchoolAge !== undefined && raw.allowSchoolAge !== null ? Boolean(raw.allowSchoolAge) : undefined,
+    allowTeens: raw.allowTeens !== undefined && raw.allowTeens !== null ? Boolean(raw.allowTeens) : undefined,
+    allowPets: raw.allowPets !== undefined && raw.allowPets !== null ? Boolean(raw.allowPets) : undefined,
+    allowSmoking: raw.allowSmoking !== undefined && raw.allowSmoking !== null ? Boolean(raw.allowSmoking) : undefined,
+    strictReturnTime: raw.strictReturnTime !== undefined && raw.strictReturnTime !== null ? Boolean(raw.strictReturnTime) : undefined,
+    minReturnTime: raw.minReturnTime || undefined,
+    quietHoursStart: raw.quietHoursStart || undefined,
+    quietHoursEnd: raw.quietHoursEnd || undefined,
+    preferredGender: raw.preferredGender || undefined,
+    landlord: raw.landlord ? {
+      id: raw.landlord.id,
+      fullName: raw.landlord.fullName,
+      email: raw.landlord.email,
+      phone: raw.landlord.phone,
+      avatarUrl: raw.landlord.avatarUrl,
+    } : undefined,
+    documents: Array.isArray(raw.documents) ? raw.documents : [],
     createdAt: raw.createdAt ? new Date(raw.createdAt) : new Date(),
     updatedAt: raw.updatedAt ? new Date(raw.updatedAt) : new Date(),
   };
@@ -116,8 +147,11 @@ export function normalizeUser(raw: any): User {
   return {
     id: raw.id,
     email: raw.email,
-    name: raw.fullName || raw.name || raw.email.split('@')[0],
+    name: raw.fullName || raw.name || (raw.email?.split ? raw.email.split('@')[0] : 'User'),
     phone: raw.phone || undefined,
+    avatarUrl: raw.avatarUrl || undefined,
+    tenantProfile: raw.tenantProfile || undefined,
+    landlordProfile: raw.landlordProfile || undefined,
     hasPassword: typeof raw.hasPassword === 'boolean' ? raw.hasPassword : undefined,
     role: primaryRole,
     roles: rolesArray,
@@ -190,7 +224,14 @@ async function fetchJson<T>(
         // Handle 401 Unauthorized - clear token and redirect to login
         // BUT don't redirect if this is an auth endpoint (login/register/google) or already on login page
         if (response.status === 401) {
-          const isAuthEndpoint = endpoint.includes('/auth/') || endpoint.includes('auth/');
+          const isAuthEndpoint =
+            endpoint.includes('/auth/login') ||
+            endpoint.includes('/auth/register') ||
+            endpoint.includes('/auth/refresh') ||
+            endpoint.includes('/auth/forgot-password') ||
+            endpoint.includes('/auth/reset-password') ||
+            endpoint.includes('/auth/set-password') ||
+            endpoint.includes('/auth/google');
           const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname.includes('/login');
 
           if (typeof window !== 'undefined') {
@@ -311,7 +352,7 @@ export const apiClient = {
 
     getMe: async (): Promise<User> => {
       const data = await fetchJson<any>('/auth/me', { method: 'GET' });
-      return normalizeUser(data);
+      return typeof data === 'object' && data !== null ? normalizeUser(data) : data;
     },
 
     googleLogin: async (credential: string, role?: 'tenant' | 'landlord'): Promise<{ user: User; accessToken: string }> => {
@@ -368,20 +409,14 @@ export const apiClient = {
       });
       return normalizeUser(data);
     },
-    getTenantProfile: async () => {
-      return fetchJson<any>('/users/tenant-profile');
-    },
     updateTenantProfile: async (dto: any) => {
-      return fetchJson<any>('/users/tenant-profile', {
+      return fetchJson<any>('/users/me/tenant-profile', {
         method: 'PATCH',
         body: JSON.stringify(dto),
       });
     },
-    getLandlordProfile: async () => {
-      return fetchJson<any>('/users/landlord-profile');
-    },
     updateLandlordProfile: async (dto: any) => {
-      return fetchJson<any>('/users/landlord-profile', {
+      return fetchJson<any>('/users/me/landlord-profile', {
         method: 'PATCH',
         body: JSON.stringify(dto),
       });
@@ -396,9 +431,17 @@ export const apiClient = {
         body: JSON.stringify(dto),
       });
     },
-    getProfileCompletion: async (): Promise<number> => {
-      const res = await fetchJson<{ percentage: number }>('/users/me/profile-completion');
-      return res?.percentage || 0;
+    getProfileCompletion: async (): Promise<{
+      percentage: number;
+      completed: string[];
+      missing: string[];
+    }> => {
+      const res = await fetchJson<{
+        percentage: number;
+        completed: string[];
+        missing: string[];
+      }>('/users/me/profile-completion');
+      return res || { percentage: 0, completed: [], missing: [] };
     },
   },
 
@@ -660,6 +703,13 @@ export const apiClient = {
       });
     },
 
+    update: async (visitId: string, data: { requestedDate?: Date | string; requestedTime?: string; message?: string; visitType?: string; guestCount?: number; contactPhone?: string }) => {
+      return fetchJson<any>(`/me/visits/${visitId}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+    },
+
     getMyVisits: async (): Promise<VisitRequest[]> => {
       const res = await fetchJson<any[]>('/me/visits');
       return (res || []).map((v) => ({
@@ -670,9 +720,15 @@ export const apiClient = {
         requestedDate: new Date(v.requestedDate),
         requestedTime: v.requestedTime,
         status: v.status?.toLowerCase() || 'pending',
+        visitType: v.visitType,
+        message: v.message,
+        guestCount: v.guestCount,
+        contactPhone: v.contactPhone,
         notes: v.message,
         tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
         tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
+        tenantOtp: v.tenantOtp || undefined,
+        landlordOtp: v.landlordOtp || undefined,
         landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
         tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
         visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
@@ -694,9 +750,13 @@ export const apiClient = {
         requestedDate: new Date(v.requestedDate),
         requestedTime: v.requestedTime,
         status: v.status?.toLowerCase() || 'pending',
+        visitType: v.visitType,
+        guestCount: v.guestCount,
         notes: v.message,
         tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
         tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
+        tenantOtp: v.tenantOtp || undefined,
+        landlordOtp: v.landlordOtp || undefined,
         landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
         tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
         visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
@@ -754,6 +814,13 @@ export const apiClient = {
       });
     },
 
+    update: async (applicationId: string, data: { coverNote?: string; moveInDate?: Date | string; proposedRent?: number; verifiedVisitId?: string }) => {
+      return fetchJson<any>(`/me/applications/${applicationId}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+    },
+
     getMyApplications: async (): Promise<RentalApplication[]> => {
       const res = await fetchJson<any[]>('/me/applications');
       return (res || []).map((app) => ({
@@ -762,6 +829,7 @@ export const apiClient = {
         tenantId: app.tenantId,
         landlordId: app.property?.landlord?.id || '',
         status: app.status?.toLowerCase() || 'pending',
+        coverNote: app.coverNote,
         coverLetter: app.coverNote,
         moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
         proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
@@ -785,8 +853,10 @@ export const apiClient = {
         propertyTitle: app.property?.title || 'Rental Property',
         status: app.status?.toLowerCase() || 'pending',
         coverLetter: app.coverNote,
+        coverNote: app.coverNote,
         moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
         proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
+        verifiedVisitId: app.verifiedVisitId,
         createdAt: new Date(app.createdAt),
       }));
     },
@@ -795,65 +865,6 @@ export const apiClient = {
       return fetchJson<any>(`/applications/${applicationId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status: status.toUpperCase() }),
-      });
-    },
-  },
-
-  // Application Profiles
-  applicationProfiles: {
-    getProfile: async () => {
-      return fetchJson<any>('/me/application-profile');
-    },
-
-    createProfile: async (data: any) => {
-      return fetchJson<any>('/me/application-profile', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-
-    updateProfile: async (data: any) => {
-      return fetchJson<any>('/me/application-profile', {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      });
-    },
-  },
-
-  // Application Documents
-  applicationDocuments: {
-    createUploadIntent: async (applicationId: string, documentType: string, fileName: string, fileSize: string, mimeType: string) => {
-      const query = new URLSearchParams({
-        documentType,
-        fileName,
-        fileSize,
-        mimeType,
-      });
-      return fetchJson<{
-        uploadId: string;
-        uploadUrl: string;
-        storageKey: string;
-        publicUrl: string;
-        expiresAt: string;
-      }>(`/applications/${applicationId}/documents/upload-intent?${query}`, {
-        method: 'POST',
-      });
-    },
-
-    completeUpload: async (applicationId: string, data: { documentType: string; fileName: string; storageKey: string; fileSize: string; mimeType: string }) => {
-      return fetchJson<any>(`/applications/${applicationId}/documents/complete`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-
-    getDocuments: async (applicationId: string) => {
-      return fetchJson<any[]>(`/applications/${applicationId}/documents`);
-    },
-
-    deleteDocument: async (applicationId: string, documentId: string) => {
-      return fetchJson<any>(`/applications/${applicationId}/documents/${documentId}`, {
-        method: 'DELETE',
       });
     },
   },

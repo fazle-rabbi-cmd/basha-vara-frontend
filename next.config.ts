@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: 'export',
   trailingSlash: true,
   experimental: {
-    optimizePackageImports: ['lucide-react', 'leaflet'],
+    optimizePackageImports: ['lucide-react'],
     agentUpgrade: 'security',
   },
   typescript: {

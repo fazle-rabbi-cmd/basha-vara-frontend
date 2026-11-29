@@ -77,8 +77,19 @@ export async function getPushToken(): Promise<string | null> {
 
     try {
       messaging = getMessaging(app);
+      // Register service worker for push notifications
+      let swRegistration;
+      try {
+        swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+        // Wait for service worker to be ready
+        await swRegistration.ready;
+      } catch (swError) {
+        console.warn('Service worker registration failed, falling back to no-sw mode:', swError);
+      }
+
       const token = await getToken(messaging, {
         vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
+        serviceWorkerRegistration: swRegistration,
       });
       return token;
     } catch (error) {
@@ -89,7 +100,7 @@ export async function getPushToken(): Promise<string | null> {
 }
 
 export async function registerDeviceToken(userId: string, token: string): Promise<void> {
-  const deviceType = Capacitor.isNativePlatform() 
+  const deviceType = Capacitor.isNativePlatform()
     ? (Capacitor.getPlatform() as 'android' | 'ios')
     : 'web';
 
@@ -97,12 +108,18 @@ export async function registerDeviceToken(userId: string, token: string): Promis
     ? `${Capacitor.getPlatform()} Device`
     : 'Web Browser';
 
+  const accessToken = localStorage.getItem('accessToken');
+  if (!accessToken) {
+    console.warn('User not authenticated - skipping device token registration');
+    return;
+  }
+
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/push-notifications/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('accessToken')}`,
+        'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
         token,
@@ -112,20 +129,29 @@ export async function registerDeviceToken(userId: string, token: string): Promis
     });
 
     if (!response.ok) {
-      throw new Error('Failed to register device token');
+      const errorData = await response.json().catch(() => ({ message: response.statusText }));
+      console.error('Failed to register device token:', errorData);
+      throw new Error(errorData.message || 'Failed to register device token');
     }
   } catch (error) {
     console.error('Error registering device token:', error);
+    // Don't throw - let the app continue even if push registration fails
   }
 }
 
 export async function unregisterDeviceToken(token: string): Promise<void> {
+  const accessToken = localStorage.getItem('accessToken');
+  if (!accessToken) {
+    console.warn('User not authenticated - skipping device token unregistration');
+    return;
+  }
+
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/push-notifications/unregister`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('accessToken')}`,
+        'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({ token }),
     });

@@ -436,7 +436,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                   </div>
                   <div className="flex items-start text-muted-foreground">
                     <MapPin className="h-4 w-4 mr-1 mt-1 shrink-0" />
-                    <span className="break-words min-w-0">{property.address}</span>
+                    <span className="break-words min-w-0">{property.address}, {property.area}, {property.city || 'Dhaka'}</span>
                   </div>
                   {/* Mobile e price sobar age dekhay (desktop e sidebar e ache) */}
                   <div className="lg:hidden pt-1 text-2xl font-bold text-primary">

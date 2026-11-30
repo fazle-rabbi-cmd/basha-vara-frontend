@@ -153,7 +153,7 @@ function HomeContent() {
           featuredListings={featuredProperties.slice(0, 3).map((p) => ({
             id: p.id,
             title: p.title,
-            area: p.area || p.city,
+            area: p.area || p.city || '',
             priceBdt: Number(p.rent) || 0,
             beds: p.bedrooms,
             imageUrl: p.photos?.[0]?.url,

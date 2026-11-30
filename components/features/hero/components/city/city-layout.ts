@@ -15,23 +15,25 @@
 /* ── World Constants ─────────────────────────────────────────────────────── */
 
 export const CITY = {
-  /** Radius of the circular city parcel. */
-  radius: 11.0,
+  /** Urban core radius for building and landscaping layout. */
+  radius: 10.0,
   /** Avenue and street widths. */
   avenueWidth: 1.8,
   streetWidth: 1.5,
-  sidewalkWidth: 0.7,
-  /** Ground foundation depth. */
-  depth: 0.75,
+  sidewalkWidth: 0.65,
+  /** Ground foundation depth (for backward compatibility). */
+  depth: 0.5,
   seed: 0x0ba5a,
 } as const;
 
 /** Waterfront canal along the western edge. */
 export const LAKE = {
-  centerX: -6.5,
-  width: 2.2,
-  freq: 0.35,
-  amp: 1.0,
+  centerX: -4.6,
+  center: -4.6,
+  width: 1.6,
+  half: 0.8,
+  freq: 0.4,
+  amp: 0.6,
 } as const;
 
 export function lakeDistance(x: number, z: number): number {
@@ -41,16 +43,17 @@ export function lakeDistance(x: number, z: number): number {
 /* ── Balanced High-Angle Architectural Camera ────────────────────────────── */
 
 export const CAMERA = {
-  /** High-angle architectural drone perspective looking down at the center of the neighborhood. */
-  fov: 32,
-  distance: 36,
-  /** Elevated angle (~40 degrees) so all 4 quadrants, streets, and balconies are visible. */
-  elevation: 0.72,
+  /** Cinematic architectural perspective: wide, human-scale residential framing. */
+  fov: 28,
+  distance: 31,
+  /** Balanced drone elevation (~33 degrees) showcasing facades, roof terraces and tree-lined avenues. */
+  elevation: 0.58,
   /** Balanced 45-degree isometric azimuth looking into the intersection. */
   azimuth: Math.PI * 0.25,
+  /** Camera target centered at mid-rise level to perfectly frame the open skyline. */
   target: [0, 1.2, 0] as const,
   /** Continuous cinematic slow orbit. */
-  orbitSpeed: 0.035,
+  orbitSpeed: 0.022,
 } as const;
 
 export type Vec3 = [number, number, number];
@@ -235,58 +238,58 @@ export function getCityLayout(): CityLayout {
     floors: 1,
   });
 
-  // Hero Tower Body (Floors 2-11)
-  const heroBodyH = 8.8;
+  // Hero Tower Body (Floors 2-6) — refined human-scale luxury residential height
+  const heroBodyH = 4.6;
   boxes.push({
     id: 'hero-body',
     x: heroX,
     z: heroZ,
-    y: 1.4,
-    w: 3.2,
+    y: 1.2,
+    w: 3.0,
     h: heroBodyH,
-    d: 2.8,
+    d: 2.6,
     seed: 0.15,
     delay: heroDelay + 0.12,
     buildingType: 'hero',
     facadeStyle: 'bronze',
     hasBalconies: true,
-    floors: 9,
+    floors: 5,
   });
 
   // Hero Tower Cantilevered Glass Balconies
-  for (let f = 0; f < 7; f++) {
-    const by = 1.6 + f * 1.1 + 0.2;
+  for (let f = 0; f < 4; f++) {
+    const by = 1.4 + f * 1.05 + 0.2;
     balconies.push({
       x: heroX,
       y: by,
-      z: heroZ + 1.46,
-      w: 2.8,
+      z: heroZ + 1.36,
+      w: 2.6,
       d: 0.45,
       rotationY: 0,
       delay: heroDelay + 0.5 + f * 0.05,
     });
     balconies.push({
-      x: heroX - 1.66,
+      x: heroX - 1.56,
       y: by,
       z: heroZ,
       w: 0.45,
-      d: 1.8,
+      d: 1.6,
       rotationY: Math.PI / 2,
       delay: heroDelay + 0.5 + f * 0.05,
     });
   }
 
   // Penthouse & Wooden Pergola Sky Lounge
-  const pentY = 1.4 + heroBodyH;
-  const pentH = 2.2;
+  const pentY = 1.2 + heroBodyH;
+  const pentH = 1.6;
   boxes.push({
     id: 'hero-penthouse',
     x: heroX,
     z: heroZ,
     y: pentY,
-    w: 2.4,
+    w: 2.2,
     h: pentH,
-    d: 2.0,
+    d: 1.8,
     seed: 0.18,
     delay: heroDelay + 0.3,
     buildingType: 'hero',
@@ -312,18 +315,18 @@ export function getCityLayout(): CityLayout {
   // Boutique Tower in North-East
   boxes.push({
     id: 'boutique-tower',
-    x: 7.2,
-    z: -4.2,
+    x: 6.8,
+    z: -3.8,
     y: 0,
-    w: 2.8,
-    h: 7.4,
-    d: 2.6,
+    w: 2.6,
+    h: 4.2,
+    d: 2.4,
     seed: 0.28,
     delay: heroDelay + 0.25,
     buildingType: 'boutique',
     facadeStyle: 'bronze',
     hasBalconies: true,
-    floors: 7,
+    floors: 5,
   });
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -339,24 +342,24 @@ export function getCityLayout(): CityLayout {
     x: nordX,
     z: nordZ,
     y: 0,
-    w: 3.4,
-    h: 7.6,
-    d: 3.0,
+    w: 3.2,
+    h: 4.4,
+    d: 2.8,
     seed: 0.42,
     delay: nordDelay,
     buildingType: 'nordic',
     facadeStyle: 'limestone',
     hasLobby: true,
     hasBalconies: true,
-    floors: 7,
+    floors: 5,
   });
 
-  for (let f = 1; f < 6; f++) {
+  for (let f = 1; f < 4; f++) {
     balconies.push({
       x: nordX,
-      y: f * 1.1 + 0.35,
-      z: nordZ + 1.55,
-      w: 2.0,
+      y: f * 1.05 + 0.3,
+      z: nordZ + 1.45,
+      w: 1.8,
       d: 0.4,
       rotationY: 0,
       delay: nordDelay + 0.4 + f * 0.05,
@@ -367,7 +370,7 @@ export function getCityLayout(): CityLayout {
     id: 'pin-nordic',
     x: nordX,
     z: nordZ,
-    roof: 7.6,
+    roof: 4.8,
     delay: nordDelay + 1.6,
     title: 'Green Atrium 3BHK Flat',
     area: 'Baridhara Diplomatic',
@@ -377,17 +380,17 @@ export function getCityLayout(): CityLayout {
   // Flanking mid-rise in North-West
   boxes.push({
     id: 'parkview-midrise',
-    x: -7.2,
-    z: -3.8,
+    x: -6.6,
+    z: -3.6,
     y: 0,
-    w: 2.6,
-    h: 6.2,
-    d: 2.6,
+    w: 2.4,
+    h: 3.6,
+    d: 2.4,
     seed: 0.48,
     delay: nordDelay + 0.2,
     buildingType: 'nordic',
     facadeStyle: 'concrete',
-    floors: 6,
+    floors: 4,
   });
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -404,15 +407,15 @@ export function getCityLayout(): CityLayout {
     x: lakeX,
     z: lakeZ,
     y: 0,
-    w: 3.6,
-    h: 3.0,
-    d: 2.8,
+    w: 3.4,
+    h: 1.8,
+    d: 2.6,
     seed: 0.52,
     delay: lakeDelay,
     buildingType: 'terrace',
     facadeStyle: 'limestone',
     hasLobby: true,
-    floors: 3,
+    floors: 2,
   });
 
   // Step 2: Setback terrace
@@ -420,16 +423,16 @@ export function getCityLayout(): CityLayout {
     id: 'terrace-tier2',
     x: lakeX + 0.2,
     z: lakeZ - 0.2,
-    y: 3.0,
-    w: 2.8,
-    h: 3.2,
+    y: 1.8,
+    w: 2.6,
+    h: 1.6,
     d: 2.2,
     seed: 0.55,
     delay: lakeDelay + 0.15,
     buildingType: 'terrace',
     facadeStyle: 'concrete',
     hasBalconies: true,
-    floors: 3,
+    floors: 2,
   });
 
   // Step 3: Lantern penthouse
@@ -437,23 +440,23 @@ export function getCityLayout(): CityLayout {
     id: 'terrace-tier3',
     x: lakeX + 0.4,
     z: lakeZ - 0.4,
-    y: 6.2,
-    w: 2.0,
-    h: 2.2,
+    y: 3.4,
+    w: 1.8,
+    h: 1.2,
     d: 1.6,
     seed: 0.58,
     delay: lakeDelay + 0.3,
     buildingType: 'terrace',
     facadeStyle: 'wood',
     hasPergola: true,
-    floors: 2,
+    floors: 1,
   });
 
   pins.push({
     id: 'pin-terrace',
     x: lakeX + 0.4,
     z: lakeZ - 0.4,
-    roof: 8.4,
+    roof: 4.8,
     delay: lakeDelay + 1.7,
     title: 'Lakeview Terrace Residence',
     area: 'Banani Lakefront',
@@ -473,15 +476,15 @@ export function getCityLayout(): CityLayout {
       x: mx,
       z: mewsZ,
       y: 0,
-      w: 1.35,
-      h: 4.2,
-      d: 2.4,
+      w: 1.3,
+      h: 2.8,
+      d: 2.2,
       seed: 0.65 + i * 0.08,
       delay: 0.4 + i * 0.08,
       buildingType: 'townhouse',
       facadeStyle: i === 1 ? 'terracotta' : 'limestone',
       hasLobby: true,
-      floors: 4,
+      floors: 3,
     });
   }
 
@@ -489,7 +492,7 @@ export function getCityLayout(): CityLayout {
     id: 'pin-mews',
     x: mewsStartX + 1.6,
     z: mewsZ,
-    roof: 4.2,
+    roof: 2.8,
     delay: 2.0,
     title: 'Modern 4-Bed Townhome',
     area: 'Dhanmondi Lake',
@@ -499,27 +502,25 @@ export function getCityLayout(): CityLayout {
   // South-East corner apartment tower
   boxes.push({
     id: 'southeast-tower',
-    x: 7.2,
-    z: 4.0,
+    x: 6.6,
+    z: 3.8,
     y: 0,
-    w: 2.8,
-    h: 6.8,
-    d: 2.6,
+    w: 2.4,
+    h: 3.8,
+    d: 2.4,
     seed: 0.72,
     delay: 0.45,
     buildingType: 'boutique',
     facadeStyle: 'bronze',
-    floors: 6,
+    floors: 4,
   });
 
   /* ──────────────────────────────────────────────────────────────────────────
-   * Background Skyline Towers (Deep North & East perimeters)
+   * Background Silhouette (Deep horizon subtle context — open sky above boulevard)
    * ────────────────────────────────────────────────────────────────────────── */
   const skylineTowers: [number, number, number, number, number][] = [
-    [-6.8, -7.5, 3.0, 2.6, 9.2],
-    [-2.2, -8.0, 3.2, 2.8, 10.5],
-    [2.4, -8.0, 3.2, 2.8, 10.8],
-    [6.6, -7.5, 3.0, 2.6, 9.6],
+    [-6.2, -7.2, 2.4, 2.2, 4.4],
+    [6.2, -7.2, 2.4, 2.2, 4.6],
   ];
 
   skylineTowers.forEach(([cx, cz, cw, cd, ch], idx) => {

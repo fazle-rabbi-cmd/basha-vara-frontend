@@ -199,6 +199,22 @@ function RegisterContent() {
                   )}
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="email">{t.common.auth.email}</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="john@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                    required
+                    aria-invalid={errors.email ? 'true' : 'false'}
+                    aria-describedby={errors.email ? 'email-error' : undefined}
+                  />
+                  {errors.email && (
+                    <p id="email-error" className="text-sm text-error" role="alert">{errors.email}</p>
+                  )}
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="phone">{t.common.auth.phone} (Optional)</Label>
                   <Input
                     type="tel"

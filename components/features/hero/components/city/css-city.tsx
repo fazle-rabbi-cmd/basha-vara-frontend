@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * CssCity — the SVG poster of the hero city.
+ * CssCity — the SVG poster of the hero city (same dusk palette as GlCity).
  *
  * Renders the same seeded city as GlCity, projected through the same camera,
  * so it serves three jobs with one look:
@@ -18,7 +18,6 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   CAMERA,
   CITY,
-  LAKE,
   RISE_DURATION,
   RISE_EASE_CSS,
   createProjector,
@@ -44,19 +43,29 @@ const STYLES = `
 @media (prefers-reduced-motion:reduce){.cc-b,.cc-flow,.cc-bob,.cc-pulse,.cc-blink,.cc-in{animation:none!important}}
 `;
 
+/**
+ * Zoom-out applied to both renderers so the city has breathing room inside the
+ * hero stage (no cropped towers or disc). GlCity uses it as camera.zoom.
+ */
+export const CITY_FRAME_SCALE = 0.9;
+
+const VB_SIZE = 1000 / CITY_FRAME_SCALE;
+const VB_OFFSET = (1000 - VB_SIZE) / 2;
+const VIEW_BOX = `${VB_OFFSET} ${VB_OFFSET} ${VB_SIZE} ${VB_SIZE}`;
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const pts = (list: Vec3[]) => list.map(([x, y]) => `${r1(x)},${r1(y)}`).join(' ');
 
 /** Same light model as the WebGL building shader, flattened per face. */
 function shade(nx: number, nz: number, height: number, top = false): string {
-  if (top) return 'rgb(10,32,33)';
+  if (top) return 'rgb(240,200,168)';
   const L = [-0.45, 0.75, 0.5];
   const len = Math.hypot(L[0], L[1], L[2]);
   const diff = Math.max((nx * L[0] + nz * L[2]) / len, 0);
   const t = Math.min(height / 9, 1);
-  const base = [0.022 + (0.06 - 0.022) * t, 0.078 + (0.205 - 0.078) * t, 0.082 + (0.205 - 0.082) * t];
+  const base = [0.85 + (0.95 - 0.85) * t, 0.75 + (0.85 - 0.75) * t, 0.65 + (0.75 - 0.65) * t];
   const k = 0.5 + 0.55 * diff;
-  return `rgb(${base.map((c) => Math.round(Math.min(c * k * 0.9, 1) * 255)).join(',')})`;
+  return `rgb(${base.map((c) => Math.round(Math.min(c * k * 0.95, 1) * 255)).join(',')})`;
 }
 
 function useScene() {
@@ -74,16 +83,6 @@ function useScene() {
     const discBottom = pts(circle(R * 0.985, -CITY.depth));
     const center = P.project(0, 0, 0);
     const glowC = P.project(0, -CITY.depth - 1.4, 0);
-
-    // Lake band polygon (clipped to the disc by clipPath)
-    const lakeTop: Vec3[] = [];
-    const lakeBot: Vec3[] = [];
-    for (let x = -R; x <= R + 0.01; x += 0.5) {
-      const c = LAKE.centerX + Math.sin(x * LAKE.freq) * LAKE.amp;
-      lakeTop.push(P.project(x, 0, c - LAKE.width / 2));
-      lakeBot.push(P.project(x, 0, c + LAKE.width / 2));
-    }
-    const lake = pts([...lakeTop, ...lakeBot.reverse()]);
 
     // Streets and traffic lanes matching WebGL intersection
     const hwNS = CITY.avenueWidth / 2;
@@ -143,7 +142,7 @@ function useScene() {
     const beacons = layout.beacons.map(([x, y, z]) => P.project(x, y, z));
     const pulse = pts(circle(6.5, 0.02, 72));
 
-    return { disc, discBottom, center, glowC, lake, streets, lanes, boxes, pins, beacons, pulse };
+    return { disc, discBottom, center, glowC, streets, lanes, boxes, pins, beacons, pulse };
   }, []);
 }
 
@@ -167,19 +166,21 @@ export function CssCity() {
       <svg
         ref={svgRef}
         aria-hidden
-        viewBox="0 0 1000 1000"
+        viewBox={VIEW_BOX}
         preserveAspectRatio="xMidYMid meet"
         className="absolute inset-0 h-full w-full"
       >
         <defs>
           <radialGradient id="cc-under" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stopColor="rgb(31,153,140)" stopOpacity=".5" />
-            <stop offset="1" stopColor="rgb(31,153,140)" stopOpacity="0" />
+            <stop offset="0" stopColor="rgb(20,184,166)" stopOpacity=".2" />
+            <stop offset="70%" stopColor="rgb(20,184,166)" stopOpacity=".05" />
+            <stop offset="100%" stopColor="rgb(20,184,166)" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="cc-ground" gradientUnits="userSpaceOnUse" cx={s.center[0]} cy={s.center[1]} r="460">
-            <stop offset="0" stopColor="#06201f" />
-            <stop offset=".6" stopColor="#05191a" />
-            <stop offset="1" stopColor="#030f10" />
+          <radialGradient id="cc-ground" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#0d282b" stopOpacity="0.85" />
+            <stop offset="55%" stopColor="#081e21" stopOpacity="0.6" />
+            <stop offset="82%" stopColor="#041416" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#020a0b" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="cc-wall" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#0d3836" />
@@ -187,12 +188,9 @@ export function CssCity() {
           </linearGradient>
           {[0, 1, 2].map((v) => (
             <pattern key={v} id={`cc-win${v}`} width="7" height="9" patternUnits="userSpaceOnUse" patternTransform={`translate(${v * 3} ${v * 4})`}>
-              <rect x="1.5" y="2.5" width="3.4" height="3.6" fill={v === 1 ? '#ffcf75' : '#8ff3e2'} opacity={v === 2 ? 0.55 : 0.75} />
+              <rect x="1.5" y="2.5" width="3.4" height="3.6" fill={v === 2 ? '#ffd89b' : v === 1 ? '#6c9bd1' : '#e8a87c'} opacity={v === 2 ? 0.5 : 0.7} />
             </pattern>
           ))}
-          <clipPath id="cc-clip">
-            <polygon points={s.disc} />
-          </clipPath>
           <radialGradient id="cc-pinglow">
             <stop offset="0" stopColor="#5eead4" stopOpacity=".55" />
             <stop offset="1" stopColor="#5eead4" stopOpacity="0" />
@@ -211,16 +209,14 @@ export function CssCity() {
           </symbol>
         </defs>
 
-        <ellipse cx={s.glowC[0]} cy={s.glowC[1]} rx="560" ry="260" fill="url(#cc-under)" />
+        <ellipse cx={s.glowC[0]} cy={s.glowC[1]} rx="520" ry="240" fill="url(#cc-under)" />
 
-        {/* The disc */}
-        <polygon points={s.discBottom} fill="url(#cc-wall)" />
-        <polygon points={s.disc} fill="url(#cc-ground)" stroke="rgba(94,234,212,.75)" strokeWidth="1.6" />
+        {/* Natural ground: soft ambient radial blend with zero hard outlines */}
+        <ellipse cx={s.center[0]} cy={s.center[1] + 25} rx="480" ry="220" fill="url(#cc-ground)" />
 
-        <g clipPath="url(#cc-clip)">
-          <polygon points={s.lake} fill="#062a2f" stroke="rgba(94,234,212,.55)" strokeWidth="1.2" />
+        <g>
           {s.streets.map((d, i) => (
-            <polygon key={i} points={d} fill="#0a1d1f" stroke="rgba(45,212,191,.12)" strokeWidth=".8" />
+            <polygon key={i} points={d} fill="#142125" opacity="0.8" />
           ))}
           {s.lanes.map((l, i) => (
             <line

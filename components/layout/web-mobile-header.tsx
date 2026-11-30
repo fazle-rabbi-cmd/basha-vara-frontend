@@ -27,11 +27,13 @@ import {
   BookOpen,
   Receipt,
   ShieldCheck,
-  Users
+  Users,
+  Languages,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { useNotifications } from '@/features/notifications/notification-service';
 import { useTheme } from '@/components/shared/theme-provider';
+import { useLocale } from '@/components/shared/language-provider';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { Button } from '@/components/ui/button';
 
@@ -40,6 +42,7 @@ export function WebMobileHeader() {
   const { isAuthenticated, user, logout } = useAuth();
   const { unreadCount } = useNotifications();
   const { theme, toggleTheme } = useTheme();
+  const { locale, toggleLocale } = useLocale();
   const { isOnline } = usePlatform();
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
@@ -98,10 +101,22 @@ export function WebMobileHeader() {
 
           {/* Right: Quick Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
+            {/* Language Toggle */}
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors active:scale-95 touch-manipulation"
+              aria-label="Toggle language"
+            >
+              <Languages className="h-4 w-4" />
+              <span className="text-xs font-semibold leading-none">{locale === 'en' ? 'EN' : 'বাং'}</span>
+            </button>
+
+            {/* Theme Toggle */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors active:scale-95 touch-manipulation"
               aria-label="Toggle theme"
             >
               {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -524,8 +539,22 @@ export function WebMobileHeader() {
                 </div>
               )}
 
-              {/* 5. Footer Actions */}
+              {/* 5. Footer & Settings Actions */}
               <div className="pt-3 border-t border-border/60 space-y-2">
+                <button
+                  type="button"
+                  onClick={toggleLocale}
+                  className="flex items-center justify-between px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted rounded-xl w-full text-left transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <Languages className="h-4 w-4 text-muted-foreground" />
+                    <span>Language / ভাষা</span>
+                  </div>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+                    {locale === 'en' ? 'English (EN)' : 'বাংলা (বাং)'}
+                  </span>
+                </button>
+
                 {isAuthenticated && (
                   <button
                     onClick={handleLogout}

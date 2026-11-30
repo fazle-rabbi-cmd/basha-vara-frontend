@@ -117,7 +117,7 @@ export function SearchCard({
       {/* Rotating light border */}
       <div
         aria-hidden
-        className="absolute inset-0 overflow-hidden rounded-[22px] shadow-2xl shadow-teal-950/70"
+        className="absolute inset-0 overflow-hidden rounded-[22px]"
       >
         <div
           className="absolute left-1/2 top-1/2 h-[900px] w-[900px] -translate-x-1/2 -translate-y-1/2 animate-spin"
@@ -187,7 +187,7 @@ export function SearchCard({
               placeholder={t.placeholder}
               enterKeyHint="search"
               autoComplete="off"
-              className="h-12 rounded-xl border-0 bg-white/10 pl-11 pr-11 text-base text-white placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-teal-400 [&::-webkit-search-cancel-button]:hidden"
+              className="h-12 rounded-xl border-0 bg-white/10 pl-11 pr-11 text-base text-white placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-teal-400 [&::-webkit-search-cancel-button]:hidden caret-transparent"
             />
             {value ? (
               <button

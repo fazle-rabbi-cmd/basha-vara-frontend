@@ -60,11 +60,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
         <link rel="icon" href="/icons/icon-48.webp" />
         <link rel="icon" href="/icons/icon-48.webp" sizes="48x48" />
         <link rel="icon" href="/icons/icon-192.webp" sizes="192x192" />
         <link rel="icon" href="/icons/icon-512.webp" sizes="512x512" />
         <link rel="apple-touch-icon" href="/icons/icon-192.webp" />
+        <style>
+          {`
+            /* Prevent layout shift on mobile */
+            html, body {
+              width: 100%;
+              min-width: 100%;
+              max-width: 100%;
+              overflow-x: hidden;
+            }
+            * {
+              box-sizing: border-box;
+            }
+          `}
+        </style>
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>

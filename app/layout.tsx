@@ -42,12 +42,6 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Basha Vara - Find Your Perfect Rental Home in Bangladesh",
   description: "Bangladesh's trusted rental housing marketplace connecting landlords with tenants. Find flats, apartments, and houses for rent across Dhaka and beyond.",
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Basha Vara",
-  },
   icons: {
     icon: [
       { url: "/icons/icon-192.webp", sizes: "192x192", type: "image/webp" },

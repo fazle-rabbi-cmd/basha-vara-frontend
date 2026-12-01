@@ -513,6 +513,20 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                       </div>
                     )}
 
+                    {property.totalFloors !== undefined && property.totalFloors !== null && (
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-lg bg-background border shrink-0">
+                          <Building2 className="h-4 w-4 text-primary" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs text-muted-foreground truncate">Total Floors</div>
+                          <div className="font-semibold text-foreground truncate">
+                            {property.totalFloors} floors
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2.5 col-span-2 sm:col-span-1">
                       <div className="p-2 rounded-lg bg-background border shrink-0">
                         <ShieldCheck className="h-4 w-4 text-primary" />
@@ -916,13 +930,16 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                             <img
                               src={activeLandlord.avatarUrl}
                               alt={activeLandlord.fullName}
-                              className="h-12 w-12 rounded-full object-cover border"
+                              className="h-14 w-14 rounded-full object-cover border-2 border-border"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                              }}
                             />
-                          ) : (
-                            <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-                              <User className="h-6 w-6 text-muted-foreground" />
-                            </div>
-                          )}
+                          ) : null}
+                          <div className={`h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center border-2 border-primary/20 ${activeLandlord.avatarUrl ? 'hidden' : ''}`}>
+                            <User className="h-7 w-7 text-primary" />
+                          </div>
                           <div className="flex-1 min-w-0">
                             <div className="font-semibold text-foreground truncate">{activeLandlord.fullName}</div>
                             <div className="text-sm text-muted-foreground">Member since {activeLandlord.memberSince}</div>

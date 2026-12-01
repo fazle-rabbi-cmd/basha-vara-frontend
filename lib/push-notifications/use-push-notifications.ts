@@ -47,7 +47,7 @@ export function usePushNotifications() {
         } else if (data.visitId) {
           window.location.href = `/tenant/visits`;
         } else if (data.propertyId) {
-          window.location.href = `/properties/${data.propertyId}`;
+          window.location.href = `/property-detail?id=${data.propertyId}`;
         }
       }
     });

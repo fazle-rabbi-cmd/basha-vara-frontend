@@ -250,7 +250,7 @@ export default function AdminPropertiesModerationPage() {
                   {/* Actions */}
                   <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={`/properties/${prop.id}`}>
+                      <Link href={`/property-detail?id=${prop.id}`}>
                         <Eye className="h-4 w-4 mr-1.5" />
                         Preview
                       </Link>

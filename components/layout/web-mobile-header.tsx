@@ -374,14 +374,14 @@ export function WebMobileHeader() {
                       </Link>
 
                       <Link
-                        href="/tenant/settings"
+                        href="/settings"
                         className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-colors ${
-                          pathname === '/tenant/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
+                          pathname === '/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
                         }`}
                         onClick={() => setIsMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" />
-                        <span>Account Settings</span>
+                        <span>Settings</span>
                       </Link>
                     </div>
                   </div>
@@ -458,14 +458,14 @@ export function WebMobileHeader() {
                       </Link>
 
                       <Link
-                        href="/landlord/settings"
+                        href="/settings"
                         className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-colors ${
-                          pathname === '/landlord/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
+                          pathname === '/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
                         }`}
                         onClick={() => setIsMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" />
-                        <span>Landlord Settings</span>
+                        <span>Settings</span>
                       </Link>
                     </div>
                   </div>

@@ -83,33 +83,8 @@ export function MobileAppHeader() {
             </div>
           )}
 
-          {/* Right: Language, Theme & Notifications */}
+          {/* Right: Notifications */}
           <div className="flex items-center justify-end gap-1 min-w-[70px]">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic();
-                toggleLocale();
-              }}
-              className="flex items-center gap-0.5 p-1.5 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
-              aria-label="Toggle language"
-            >
-              <Languages className="h-4 w-4" />
-              <span className="text-[11px] font-bold leading-none">{locale === 'en' ? 'EN' : 'বাং'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic();
-                toggleTheme();
-              }}
-              className="p-1.5 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-
             {isAuthenticated && (
               <Link
                 href={user?.role === 'landlord' ? '/landlord/dashboard' : '/tenant/dashboard'}

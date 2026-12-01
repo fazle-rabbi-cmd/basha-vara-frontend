@@ -235,25 +235,8 @@ export function Header() {
             )}
           </div>
 
-          {/* Mobile Toggles & Menu Button */}
+          {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center space-x-1">
-            <button
-              type="button"
-              onClick={toggleLocale}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              aria-label="Toggle language"
-            >
-              <Languages className="h-5 w-5" />
-              <span className="ml-1 text-xs font-medium">{locale === 'en' ? 'EN' : 'বাং'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            </button>
             <button
               className="p-2 rounded-lg hover:bg-muted"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}

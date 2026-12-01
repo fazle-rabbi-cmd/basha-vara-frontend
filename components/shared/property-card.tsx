@@ -44,7 +44,7 @@ export const PropertyCard = memo(function PropertyCard({
   const photoCount = property.photos.length;
 
   const isLandlordView = !!onEdit;
-  const detailsHref = `/properties/${property.id}`;
+  const detailsHref = `/property-detail?id=${property.id}`;
 
   const handleFavouriteClick = (e: React.MouseEvent) => {
     e.preventDefault();

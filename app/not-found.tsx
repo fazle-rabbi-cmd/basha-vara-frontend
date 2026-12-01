@@ -12,14 +12,9 @@ export default function NotFound() {
   const router = useRouter();
 
   useEffect(() => {
-    // Check if current URL is a property UUID and redirect
-    const pathname = window.location.pathname;
-    // Match with or without trailing slash
-    const uuidMatch = pathname.match(/^\/properties\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
-
+    const uuidMatch = window.location.pathname.match(/^\/properties\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
     if (uuidMatch) {
-      const propertyId = uuidMatch[1];
-      router.replace(`/property-detail?id=${propertyId}`);
+      router.replace(`/property-detail?id=${uuidMatch[1]}`);
     }
   }, [router]);
 

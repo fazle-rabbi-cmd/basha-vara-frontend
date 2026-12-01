@@ -72,7 +72,7 @@ export function NotificationDropdown() {
       const path = isLandlord ? '/landlord/visits' : isTenant ? '/tenant/visits' : '/visits';
       router.push(path);
     } else if (notification.data?.propertyId) {
-      router.push(`/properties/${notification.data.propertyId}`);
+      router.push(`/property-detail?id=${notification.data.propertyId}`);
     }
   };
 

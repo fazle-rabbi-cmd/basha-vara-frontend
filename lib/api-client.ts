@@ -66,6 +66,31 @@ export function denormalizeListingStatus(status: ListingStatus): string {
   }
 }
 
+function serializePropertyStatus(status?: string): string | undefined {
+  if (!status) return undefined;
+  switch (status.trim().toUpperCase()) {
+    case 'DRAFT':
+      return 'DRAFT';
+    case 'AVAILABLE':
+    case 'PUBLISHED':
+      return 'PUBLISHED';
+    case 'PAUSED':
+      return 'PAUSED';
+    case 'RENTED':
+      return 'RENTED';
+    case 'ARCHIVED':
+      return 'ARCHIVED';
+  }
+  return denormalizeListingStatus(status as ListingStatus);
+}
+
+function serializeDepositAmount(data: any): number | null | undefined {
+  const amount = data.depositAmount !== undefined ? data.depositAmount : data.deposit;
+  if (amount === null) return null;
+  if (amount === undefined || amount === '') return undefined;
+  return Number(amount);
+}
+
 export function normalizeProperty(raw: any): Property {
   if (!raw) return raw;
   return {
@@ -603,11 +628,14 @@ export const apiClient = {
         title: data.title,
         description: data.description,
         propertyType: data.propertyType?.toUpperCase(),
-        rentAmount: Number(data.rentAmount || data.rent),
-        depositAmount: data.depositAmount !== undefined ? Number(data.depositAmount) : (data.deposit ? Number(data.deposit) : undefined),
+        rentAmount: Number(data.rentAmount ?? data.rent),
+        depositAmount: serializeDepositAmount(data),
         bedrooms: Number(data.bedrooms),
         bathrooms: Number(data.bathrooms),
-        areaSqft: data.areaSqft !== undefined ? Number(data.areaSqft) : (data.size ? Number(data.size) : undefined),
+        areaSqft: data.areaSqft !== undefined ? data.areaSqft === null ? null : Number(data.areaSqft) : (data.size ? Number(data.size) : undefined),
+        floor: data.floor,
+        totalFloors: data.totalFloors,
+        balconyCount: data.balconyCount,
         addressLine: data.addressLine || data.address,
         area: data.area,
         city: data.city || 'Dhaka',
@@ -615,8 +643,27 @@ export const apiClient = {
         lat: data.lat,
         lng: data.lng,
         availableFrom: data.availableFrom || new Date().toISOString(),
-        status: data.status ? denormalizeListingStatus(data.status) : 'DRAFT',
+        status: serializePropertyStatus(data.status) || 'DRAFT',
         amenityIds: data.amenityIds,
+        photos: data.photos,
+        allowedOccupation: data.allowedOccupation,
+        allowedMaritalStatus: data.allowedMaritalStatus,
+        allowedFamilyType: data.allowedFamilyType,
+        maxFamilySize: data.maxFamilySize,
+        maxOccupancy: data.maxOccupancy,
+        minChildrenAge: data.minChildrenAge,
+        maxChildrenAge: data.maxChildrenAge,
+        allowInfants: data.allowInfants,
+        allowToddlers: data.allowToddlers,
+        allowSchoolAge: data.allowSchoolAge,
+        allowTeens: data.allowTeens,
+        allowPets: data.allowPets,
+        allowSmoking: data.allowSmoking,
+        strictReturnTime: data.strictReturnTime,
+        minReturnTime: data.minReturnTime,
+        quietHoursStart: data.quietHoursStart,
+        quietHoursEnd: data.quietHoursEnd,
+        preferredGender: data.preferredGender,
       };
       const res = await fetchJson<any>('/properties', {
         method: 'POST',
@@ -630,11 +677,14 @@ export const apiClient = {
         title: data.title,
         description: data.description,
         propertyType: data.propertyType?.toUpperCase(),
-        rentAmount: data.rentAmount !== undefined ? Number(data.rentAmount) : (data.rent ? Number(data.rent) : undefined),
-        depositAmount: data.depositAmount !== undefined ? Number(data.depositAmount) : (data.deposit ? Number(data.deposit) : undefined),
+        rentAmount: data.rentAmount !== undefined ? Number(data.rentAmount) : (data.rent !== undefined ? Number(data.rent) : undefined),
+        depositAmount: serializeDepositAmount(data),
         bedrooms: data.bedrooms ? Number(data.bedrooms) : undefined,
         bathrooms: data.bathrooms ? Number(data.bathrooms) : undefined,
-        areaSqft: data.areaSqft !== undefined ? Number(data.areaSqft) : (data.size ? Number(data.size) : undefined),
+        areaSqft: data.areaSqft !== undefined ? data.areaSqft === null ? null : Number(data.areaSqft) : (data.size !== undefined ? Number(data.size) : undefined),
+        floor: data.floor,
+        totalFloors: data.totalFloors,
+        balconyCount: data.balconyCount,
         addressLine: data.addressLine || data.address,
         area: data.area,
         city: data.city,
@@ -642,8 +692,26 @@ export const apiClient = {
         lat: data.lat,
         lng: data.lng,
         availableFrom: data.availableFrom,
-        status: data.status ? denormalizeListingStatus(data.status) : undefined,
+        status: serializePropertyStatus(data.status),
         amenityIds: data.amenityIds,
+        allowedOccupation: data.allowedOccupation,
+        allowedMaritalStatus: data.allowedMaritalStatus,
+        allowedFamilyType: data.allowedFamilyType,
+        maxFamilySize: data.maxFamilySize,
+        maxOccupancy: data.maxOccupancy,
+        minChildrenAge: data.minChildrenAge,
+        maxChildrenAge: data.maxChildrenAge,
+        allowInfants: data.allowInfants,
+        allowToddlers: data.allowToddlers,
+        allowSchoolAge: data.allowSchoolAge,
+        allowTeens: data.allowTeens,
+        allowPets: data.allowPets,
+        allowSmoking: data.allowSmoking,
+        strictReturnTime: data.strictReturnTime,
+        minReturnTime: data.minReturnTime,
+        quietHoursStart: data.quietHoursStart,
+        quietHoursEnd: data.quietHoursEnd,
+        preferredGender: data.preferredGender,
       };
       const res = await fetchJson<any>(`/properties/${id}`, {
         method: 'PATCH',

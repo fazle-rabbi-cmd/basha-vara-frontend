@@ -329,11 +329,82 @@ describe('api-client endpoint coverage', () => {
     expectCall('/properties/amenities/custom', 'POST');
 
     (global.fetch as any).mockResolvedValue(mockFetchResponse({ id: 'p1', title: 'T', rentAmount: 100, status: 'DRAFT' }));
-    await apiClient.properties.create({ title: 'T', rent: 100 } as any);
+    await apiClient.properties.create({
+      title: 'T',
+      rent: 100,
+      depositAmount: null,
+      city: 'Sylhet',
+      district: 'Sylhet',
+      floor: 3,
+      totalFloors: 8,
+      balconyCount: 2,
+      status: 'draft',
+      allowedOccupation: 'STUDENT',
+      allowedMaritalStatus: 'SINGLE',
+      allowedFamilyType: 'BACHELOR',
+      maxFamilySize: 3,
+      maxOccupancy: 4,
+      minChildrenAge: 2,
+      maxChildrenAge: 12,
+      allowInfants: false,
+      allowToddlers: true,
+      allowSchoolAge: false,
+      allowTeens: true,
+      allowPets: true,
+      allowSmoking: false,
+      strictReturnTime: true,
+      minReturnTime: '22:30',
+      quietHoursStart: '23:00',
+      quietHoursEnd: '06:00',
+      preferredGender: 'FEMALE',
+    } as any);
     expectCall('/properties', 'POST');
+    const createPayload = JSON.parse((global.fetch as any).mock.calls.at(-1)[1].body);
+    expect(createPayload).toMatchObject({
+      depositAmount: null,
+      city: 'Sylhet',
+      district: 'Sylhet',
+      floor: 3,
+      totalFloors: 8,
+      balconyCount: 2,
+      status: 'DRAFT',
+      allowedOccupation: 'STUDENT',
+      allowedMaritalStatus: 'SINGLE',
+      allowedFamilyType: 'BACHELOR',
+      maxFamilySize: 3,
+      maxOccupancy: 4,
+      minChildrenAge: 2,
+      maxChildrenAge: 12,
+      allowInfants: false,
+      allowToddlers: true,
+      allowSchoolAge: false,
+      allowTeens: true,
+      allowPets: true,
+      allowSmoking: false,
+      strictReturnTime: true,
+      minReturnTime: '22:30',
+      quietHoursStart: '23:00',
+      quietHoursEnd: '06:00',
+      preferredGender: 'FEMALE',
+    });
 
-    await apiClient.properties.update('p1', { title: 'New' });
+    await apiClient.properties.update('p1', {
+      title: 'New',
+      status: 'paused',
+      floor: 4,
+      balconyCount: 1,
+      allowPets: false,
+      quietHoursStart: '22:00',
+    });
     expectCall('/properties/p1', 'PATCH');
+    const updatePayload = JSON.parse((global.fetch as any).mock.calls.at(-1)[1].body);
+    expect(updatePayload).toMatchObject({
+      status: 'PAUSED',
+      floor: 4,
+      balconyCount: 1,
+      allowPets: false,
+      quietHoursStart: '22:00',
+    });
 
     await apiClient.properties.publish('p1');
     expectCall('/properties/p1', 'PATCH');

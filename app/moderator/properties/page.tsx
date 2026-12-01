@@ -249,7 +249,7 @@ export default function ModeratorPropertiesPage() {
                         size="sm"
                         variant="outline"
                         className="flex-1"
-                        onClick={() => window.open(`/properties/${property.id}`, '_blank')}
+                        onClick={() => window.open(`/property-detail?id=${property.id}`, '_blank')}
                       >
                         <Eye className="h-4 w-4 mr-1" />
                         View

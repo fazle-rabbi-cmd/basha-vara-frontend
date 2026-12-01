@@ -340,6 +340,9 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   }
 
   const primaryPhoto = property.photos.find((p) => p.isPrimary) || property.photos[0];
+  const locationLabel = Array.from(new Set(
+    [property.address, property.area, property.district, property.city].filter(Boolean),
+  )).join(', ');
   const hasCoords = property.lat !== undefined && property.lng !== undefined;
   const directionsUrl = hasCoords
     ? `https://www.google.com/maps/dir/?api=1&destination=${property.lat},${property.lng}`
@@ -436,7 +439,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                   </div>
                   <div className="flex items-start text-muted-foreground">
                     <MapPin className="h-4 w-4 mr-1 mt-1 shrink-0" />
-                    <span className="break-words min-w-0">{property.address}, {property.area}, {property.city || 'Dhaka'}</span>
+                    <span className="break-words min-w-0">{locationLabel}</span>
                   </div>
                   {/* Mobile e price sobar age dekhay (desktop e sidebar e ache) */}
                   <div className="lg:hidden pt-1 text-2xl font-bold text-primary">
@@ -640,16 +643,20 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                     </div>
 
                     {/* Strict Return Time / Curfew */}
-                    {property.strictReturnTime && property.minReturnTime ? (
+                    {property.strictReturnTime ? (
                       <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/20 flex items-start gap-3">
                         <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                         <div>
                           <div className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
-                            Gate Closes at {formatTime12h(property.minReturnTime)} (Strict Return Enforced)
+                            {property.minReturnTime
+                              ? `Gate Closes at ${formatTime12h(property.minReturnTime)} (Strict Return Enforced)`
+                              : 'Strict return time is enforced'}
                           </div>
-                          <div className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5">
-                            Building main gate is locked at this time. Tenants must return within this schedule.
-                          </div>
+                          {property.minReturnTime && (
+                            <div className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                              Building main gate is locked at this time. Tenants must return within this schedule.
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : (

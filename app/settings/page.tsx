@@ -143,7 +143,7 @@ function SettingsPageContent() {
         fullName: user.name,
         email: user.email,
         phone: user.phone || '',
-        bio: '',
+        bio: user.bio || '',
         photoUrl: user.avatarUrl || '',
       });
     }
@@ -198,6 +198,7 @@ function SettingsPageContent() {
         fullName: profileData.fullName,
         phone: profileData.phone,
         avatarUrl: profileData.photoUrl,
+        bio: profileData.bio,
       });
       await refreshUser();
       await fetchCompletion();

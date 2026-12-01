@@ -175,6 +175,7 @@ export function normalizeUser(raw: any): User {
     name: raw.fullName || raw.name || (raw.email?.split ? raw.email.split('@')[0] : 'User'),
     phone: raw.phone || undefined,
     avatarUrl: raw.avatarUrl || undefined,
+    bio: raw.bio || undefined,
     tenantProfile: raw.tenantProfile || undefined,
     landlordProfile: raw.landlordProfile || undefined,
     hasPassword: typeof raw.hasPassword === 'boolean' ? raw.hasPassword : undefined,
@@ -427,7 +428,7 @@ export const apiClient = {
       const data = await fetchJson<any>(`/users/${id}`);
       return normalizeUser(data);
     },
-    updateMe: async (dto: { fullName?: string; phone?: string; avatarUrl?: string }) => {
+    updateMe: async (dto: { fullName?: string; phone?: string; avatarUrl?: string; bio?: string }) => {
       const data = await fetchJson<any>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify(dto),

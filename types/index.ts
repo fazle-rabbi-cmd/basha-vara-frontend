@@ -85,6 +85,7 @@ export interface User {
   name: string;
   phone?: string;
   avatarUrl?: string;
+  bio?: string;
   hasPassword?: boolean;
   role: UserRole;
   roles?: string[];
@@ -92,7 +93,7 @@ export interface User {
   status?: UserStatus;
   emailVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
   phoneVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
-  revealContactAfterMilestone?: 'NEVER' | 'VISIT_SCHEDULED' | 'APPLICATION_SUBMITTED' | 'APPLICATION_SHORTLISTED' | 'APPLICATION_ACCEPTED' | 'PAYMENT_INITIATED';
+  revealContactAfterMilestone?: 'NEVER' | 'VISIT_SCHEDULED' | 'APPLICATION_SUBMITTED' | 'APPLICATION_SHORTLISTED | 'APPLICATION_ACCEPTED' | 'PAYMENT_INITIATED';
   tenantProfile?: TenantProfile;
   landlordProfile?: LandlordProfile;
   createdAt: Date;

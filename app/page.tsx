@@ -157,7 +157,7 @@ function HomeContent() {
             priceBdt: Number(p.rent) || 0,
             beds: p.bedrooms,
             imageUrl: p.photos?.[0]?.url,
-            href: `/property-detail?id=${p.id}`,
+            href: `/properties/${p.id}`,
           }))}
         />
 

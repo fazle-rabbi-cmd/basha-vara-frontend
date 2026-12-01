@@ -13,8 +13,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Button } from '@/components/ui/button';
 
 export function MobileBottomNav() {
@@ -116,18 +116,19 @@ export function MobileBottomNav() {
           })}
 
           {/* Settings Button */}
+          <button
+            onClick={() => {
+              triggerHaptic();
+              setSettingsOpen(true);
+            }}
+            className="flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none text-muted-foreground hover:text-foreground"
+          >
+            <div className="relative flex items-center justify-center">
+              <Settings className="h-5 w-5 stroke-[1.75px]" />
+            </div>
+            <span className="mt-1 text-[10px] tracking-tight font-medium">Settings</span>
+          </button>
           <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-            <DialogTrigger asChild>
-              <button
-                onClick={() => triggerHaptic()}
-                className="flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none text-muted-foreground hover:text-foreground"
-              >
-                <div className="relative flex items-center justify-center">
-                  <Settings className="h-5 w-5 stroke-[1.75px]" />
-                </div>
-                <span className="mt-1 text-[10px] tracking-tight font-medium">Settings</span>
-              </button>
-            </DialogTrigger>
             <DialogContent className="pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
               <DialogHeader>
                 <DialogTitle>Quick Settings</DialogTitle>

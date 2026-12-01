@@ -1,7 +1,3 @@
-'use client';
-
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,20 +5,6 @@ import { Home, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function NotFound() {
-  const router = useRouter();
-
-  useEffect(() => {
-    // Check if current URL is a property UUID and redirect
-    const pathname = window.location.pathname;
-    // Match with or without trailing slash
-    const uuidMatch = pathname.match(/^\/properties\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
-
-    if (uuidMatch) {
-      const propertyId = uuidMatch[1];
-      router.replace(`/property-detail?id=${propertyId}`);
-    }
-  }, [router]);
-
   return (
     <PageLayout>
       <div className="min-h-[calc(100vh-200px)] flex items-center justify-center py-12 px-4">

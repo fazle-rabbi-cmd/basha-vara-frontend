@@ -209,6 +209,7 @@ function LandlordPropertiesContent() {
         balconyCount: formData.balconyCount ? Number(formData.balconyCount) : null,
         addressLine: formData.address,
         area: formData.area,
+        city: formData.city,
         lat: formData.lat,
         lng: formData.lng,
         status: 'draft',
@@ -245,17 +246,27 @@ function LandlordPropertiesContent() {
     }
   };
 
-  const handleCompleteProperty = () => {
-    setIsDialogOpen(false);
-    setFormData({
-      ...initialFormData,
-      status: 'available',
-    });
-    setPropertyPhotos([]);
-    setCreatedPropertyId(null);
-    setEditingPropertyId(null);
-    loadProperties();
-    showToast('success', 'Property published successfully!');
+  const handleCompleteProperty = async () => {
+    if (!createdPropertyId) return;
+
+    setIsSubmitting(true);
+    try {
+      await apiClient.properties.update(createdPropertyId, { status: formData.status });
+      setIsDialogOpen(false);
+      setFormData({
+        ...initialFormData,
+        status: 'available',
+      });
+      setPropertyPhotos([]);
+      setCreatedPropertyId(null);
+      setEditingPropertyId(null);
+      await loadProperties();
+      showToast('success', formData.status === 'available' ? 'Property published successfully!' : 'Property listing saved successfully!');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to complete property listing.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleUpdateProperty = async (e: React.FormEvent) => {
@@ -281,6 +292,7 @@ function LandlordPropertiesContent() {
         balconyCount: formData.balconyCount ? Number(formData.balconyCount) : null,
         addressLine: formData.address,
         area: formData.area,
+        city: formData.city,
         lat: formData.lat,
         lng: formData.lng,
         availableFrom: new Date(formData.availableFrom),
@@ -962,11 +974,14 @@ function LandlordPropertiesContent() {
                       Cancel
                     </Button>
                     <Button
+                      type="button"
                       onClick={handleCompleteProperty}
                       className="w-full sm:w-auto"
-                      disabled={propertyPhotos.length === 0}
+                      disabled={propertyPhotos.length === 0 || isSubmitting}
                     >
-                      Complete & Publish ({propertyPhotos.length} photos)
+                      {isSubmitting
+                        ? 'Saving...'
+                        : `${formData.status === 'available' ? 'Complete & Publish' : 'Complete Listing'} (${propertyPhotos.length} photos)`}
                     </Button>
                   </DialogFooter>
                 </div>

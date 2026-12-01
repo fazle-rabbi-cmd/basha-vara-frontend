@@ -404,7 +404,7 @@ export default function TenantVisitsPage() {
                             </Button>
                           )}
                           <Button variant="outline" size="sm" asChild className="h-9 px-3 text-xs">
-                            <Link href={`/properties/${visit.propertyId}`}>View Property</Link>
+                            <Link href={`/property-detail?id=${visit.propertyId}`}>View Property</Link>
                           </Button>
                         </div>
                       </div>

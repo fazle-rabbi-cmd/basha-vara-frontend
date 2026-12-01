@@ -299,7 +299,7 @@ export default function AdminDashboardPage() {
 
                       <div className="flex items-center gap-2 self-end sm:self-center">
                         <Button variant="outline" size="sm" asChild>
-                          <Link href={`/property-detail?id=${prop.id}`}>
+                          <Link href={`/properties/${prop.id}`}>
                             <Eye className="h-4 w-4 mr-1" />
                             Inspect
                           </Link>

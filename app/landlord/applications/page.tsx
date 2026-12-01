@@ -657,7 +657,7 @@ function LandlordApplicationsContent() {
                         asChild
                         className="h-8 px-3 text-xs text-muted-foreground"
                       >
-                        <Link href={`/property-detail?id=${app.propertyId}`}>
+                        <Link href={`/properties/${app.propertyId}`}>
                           Property
                         </Link>
                       </Button>

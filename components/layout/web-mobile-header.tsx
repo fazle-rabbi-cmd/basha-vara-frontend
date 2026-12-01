@@ -101,27 +101,6 @@ export function WebMobileHeader() {
 
           {/* Right: Quick Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
-            {/* Language Toggle */}
-            <button
-              type="button"
-              onClick={toggleLocale}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors active:scale-95 touch-manipulation"
-              aria-label="Toggle language"
-            >
-              <Languages className="h-4 w-4" />
-              <span className="text-xs font-semibold leading-none">{locale === 'en' ? 'EN' : 'বাং'}</span>
-            </button>
-
-            {/* Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors active:scale-95 touch-manipulation"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            </button>
-
             {isAuthenticated && (
               <Link
                 href={dashboardHref}
@@ -374,14 +353,14 @@ export function WebMobileHeader() {
                       </Link>
 
                       <Link
-                        href="/tenant/settings"
+                        href="/settings"
                         className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-colors ${
-                          pathname === '/tenant/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
+                          pathname === '/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
                         }`}
                         onClick={() => setIsMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" />
-                        <span>Account Settings</span>
+                        <span>Settings</span>
                       </Link>
                     </div>
                   </div>
@@ -458,14 +437,14 @@ export function WebMobileHeader() {
                       </Link>
 
                       <Link
-                        href="/landlord/settings"
+                        href="/settings"
                         className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-colors ${
-                          pathname === '/landlord/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
+                          pathname === '/settings' ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted'
                         }`}
                         onClick={() => setIsMenuOpen(false)}
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" />
-                        <span>Landlord Settings</span>
+                        <span>Settings</span>
                       </Link>
                     </div>
                   </div>
@@ -552,6 +531,20 @@ export function WebMobileHeader() {
                   </div>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
                     {locale === 'en' ? 'English (EN)' : 'বাংলা (বাং)'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex items-center justify-between px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted rounded-xl w-full text-left transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    {theme === 'dark' ? <Sun className="h-4 w-4 text-muted-foreground" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
+                    <span>Theme</span>
+                  </div>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+                    {theme === 'dark' ? 'Dark' : 'Light'}
                   </span>
                 </button>
 

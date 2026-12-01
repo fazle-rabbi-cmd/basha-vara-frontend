@@ -8,8 +8,8 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     cleartext: true,
-    // Removed live URL to use local build for true native experience
-    // App will load from built files instead of live web URL
+    url: 'https://basha-vara-frontend-beta.vercel.app',
+    // Use live URL for OTA updates - no APK rebuild needed for UI changes
   },
   plugins: {
     CapacitorHttp: {

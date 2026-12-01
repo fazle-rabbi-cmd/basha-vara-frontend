@@ -75,9 +75,12 @@ function SettingsPageContent() {
     fullName: '',
     email: '',
     phone: '',
-    bio: '',
+    homeDistrict: '',
     photoUrl: '',
   });
+
+  // Bio settings (role-specific)
+  const [bio, setBio] = useState('');
 
   // Location settings
   const [locationEnabled, setLocationEnabled] = useState(true);
@@ -143,9 +146,16 @@ function SettingsPageContent() {
         fullName: user.name,
         email: user.email,
         phone: user.phone || '',
-        bio: user.bio || '',
+        homeDistrict: user.homeDistrict || '',
         photoUrl: user.avatarUrl || '',
       });
+
+      // Load bio from role-specific profile
+      if (user.roles?.includes('tenant') && user.tenantProfile?.bio) {
+        setBio(user.tenantProfile.bio);
+      } else if (user.roles?.includes('landlord') && user.landlordProfile?.bio) {
+        setBio(user.landlordProfile.bio);
+      }
     }
 
     // Load settings from localStorage (client-side only)
@@ -194,12 +204,21 @@ function SettingsPageContent() {
     e.preventDefault();
     setIsSaving(true);
     try {
+      // Update basic user info
       await apiClient.users.updateMe({
         fullName: profileData.fullName,
         phone: profileData.phone,
         avatarUrl: profileData.photoUrl,
-        bio: profileData.bio,
+        homeDistrict: profileData.homeDistrict,
       });
+
+      // Update bio in role-specific profile
+      if (user?.roles?.includes('tenant')) {
+        await apiClient.users.updateTenantProfile({ bio });
+      } else if (user?.roles?.includes('landlord')) {
+        await apiClient.users.updateLandlordProfile({ bio });
+      }
+
       await refreshUser();
       await fetchCompletion();
       showToast('success', 'Profile updated successfully');
@@ -593,11 +612,21 @@ function SettingsPageContent() {
                       </div>
 
                       <div className="space-y-2">
+                        <Label htmlFor="homeDistrict">Home District</Label>
+                        <Input
+                          id="homeDistrict"
+                          value={profileData.homeDistrict}
+                          onChange={(e) => setProfileData({ ...profileData, homeDistrict: e.target.value })}
+                          placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
                         <Label htmlFor="bio">Bio</Label>
                         <Input
                           id="bio"
-                          value={profileData.bio}
-                          onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
+                          value={bio}
+                          onChange={(e) => setBio(e.target.value)}
                           placeholder="Tell us about yourself"
                         />
                       </div>

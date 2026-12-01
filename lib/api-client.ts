@@ -175,9 +175,15 @@ export function normalizeUser(raw: any): User {
     name: raw.fullName || raw.name || (raw.email?.split ? raw.email.split('@')[0] : 'User'),
     phone: raw.phone || undefined,
     avatarUrl: raw.avatarUrl || undefined,
-    bio: raw.bio || undefined,
-    tenantProfile: raw.tenantProfile || undefined,
-    landlordProfile: raw.landlordProfile || undefined,
+    homeDistrict: raw.homeDistrict || undefined,
+    tenantProfile: raw.tenantProfile ? {
+      ...raw.tenantProfile,
+      bio: raw.tenantProfile.bio || undefined,
+    } : undefined,
+    landlordProfile: raw.landlordProfile ? {
+      ...raw.landlordProfile,
+      bio: raw.landlordProfile.bio || undefined,
+    } : undefined,
     hasPassword: typeof raw.hasPassword === 'boolean' ? raw.hasPassword : undefined,
     role: primaryRole,
     roles: rolesArray,
@@ -428,7 +434,7 @@ export const apiClient = {
       const data = await fetchJson<any>(`/users/${id}`);
       return normalizeUser(data);
     },
-    updateMe: async (dto: { fullName?: string; phone?: string; avatarUrl?: string; bio?: string }) => {
+    updateMe: async (dto: { fullName?: string; phone?: string; avatarUrl?: string; homeDistrict?: string }) => {
       const data = await fetchJson<any>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify(dto),

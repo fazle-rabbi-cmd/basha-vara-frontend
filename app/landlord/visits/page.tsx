@@ -535,7 +535,7 @@ function LandlordVisitsContent() {
                             asChild
                             className="h-9 px-3 text-xs text-muted-foreground"
                           >
-                            <Link href={`/property-detail?id=${visit.propertyId}`}>
+                            <Link href={`/properties/${visit.propertyId}`}>
                               Property
                             </Link>
                           </Button>

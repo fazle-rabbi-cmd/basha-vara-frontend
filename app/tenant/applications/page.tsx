@@ -360,7 +360,7 @@ export default function TenantApplicationsPage() {
                         </>
                       )}
                       <Button variant="outline" size="sm" asChild className="h-8 px-3 text-xs">
-                        <Link href={`/property-detail?id=${app.propertyId}`}>Property</Link>
+                        <Link href={`/properties/${app.propertyId}`}>Property</Link>
                       </Button>
                     </div>
                   </div>

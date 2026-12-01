@@ -8,7 +8,13 @@ import { useAuth } from '@/features/auth/auth-context';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
 export function MobileBottomNav() {
@@ -110,8 +116,8 @@ export function MobileBottomNav() {
           })}
 
           {/* Settings Button */}
-          <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
-            <SheetTrigger asChild>
+          <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+            <DialogTrigger asChild>
               <button
                 onClick={() => triggerHaptic()}
                 className="flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none text-muted-foreground hover:text-foreground"
@@ -121,11 +127,11 @@ export function MobileBottomNav() {
                 </div>
                 <span className="mt-1 text-[10px] tracking-tight font-medium">Settings</span>
               </button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-              <SheetHeader>
-                <SheetTitle>Quick Settings</SheetTitle>
-              </SheetHeader>
+            </DialogTrigger>
+            <DialogContent className="pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+              <DialogHeader>
+                <DialogTitle>Quick Settings</DialogTitle>
+              </DialogHeader>
               <div className="space-y-4 mt-4">
                 <div className="flex items-center justify-between p-3 rounded-lg border">
                   <div className="flex items-center gap-3">
@@ -175,8 +181,8 @@ export function MobileBottomNav() {
                   </Link>
                 )}
               </div>
-            </SheetContent>
-          </Sheet>
+            </DialogContent>
+          </Dialog>
         </div>
       </nav>
     </>

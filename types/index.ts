@@ -85,6 +85,7 @@ export interface User {
   name: string;
   phone?: string;
   avatarUrl?: string;
+  homeDistrict?: string;
   hasPassword?: boolean;
   role: UserRole;
   roles?: string[];
@@ -104,6 +105,7 @@ export interface LandlordProfile {
   userId: string;
   businessName?: string;
   description?: string;
+  bio?: string;
   totalListings: number;
   averageRating?: number;
   createdAt: Date;

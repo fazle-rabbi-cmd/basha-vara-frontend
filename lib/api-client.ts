@@ -4,6 +4,7 @@ import {
   UserRole,
   ListingStatus,
   VisitRequest,
+  VisitStatus,
   RentalApplication,
   Amenity,
   PropertySearchParams,
@@ -787,29 +788,37 @@ export const apiClient = {
 
     getMyVisits: async (): Promise<VisitRequest[]> => {
       const res = await fetchJson<any[]>('/me/visits');
-      return (res || []).map((v) => ({
-        id: v.id,
-        propertyId: v.propertyId,
-        tenantId: v.tenantId,
-        landlordId: v.property?.landlord?.id || '',
-        requestedDate: new Date(v.requestedDate),
-        requestedTime: v.requestedTime,
-        status: v.status?.toLowerCase() || 'pending',
-        visitType: v.visitType,
-        message: v.message,
-        guestCount: v.guestCount,
-        contactPhone: v.contactPhone,
-        notes: v.message,
-        tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
-        tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
-        tenantOtp: v.tenantOtp || undefined,
-        landlordOtp: v.landlordOtp || undefined,
-        landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
-        tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
-        visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
-        createdAt: new Date(v.createdAt),
-        updatedAt: new Date(v.updatedAt),
-      }));
+      return (res || []).map((v) => {
+        // Normalize backend status to frontend status
+        let normalizedStatus = v.status?.toLowerCase() || 'pending';
+        if (normalizedStatus === 'requested') normalizedStatus = 'pending';
+        if (normalizedStatus === 'confirmed') normalizedStatus = 'accepted';
+        if (normalizedStatus === 'reschedule_proposed') normalizedStatus = 'pending';
+
+        return {
+          id: v.id,
+          propertyId: v.propertyId,
+          tenantId: v.tenantId,
+          landlordId: v.property?.landlord?.id || '',
+          requestedDate: new Date(v.requestedDate),
+          requestedTime: v.requestedTime,
+          status: normalizedStatus as VisitStatus,
+          visitType: v.visitType,
+          message: v.message,
+          guestCount: v.guestCount,
+          contactPhone: v.contactPhone,
+          notes: v.message,
+          tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
+          tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
+          tenantOtp: v.tenantOtp || undefined,
+          landlordOtp: v.landlordOtp || undefined,
+          landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
+          tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
+          visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
+          createdAt: new Date(v.createdAt),
+          updatedAt: new Date(v.updatedAt),
+        };
+      });
     },
 
     getLandlordVisits: async (): Promise<any[]> => {

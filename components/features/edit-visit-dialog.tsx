@@ -24,7 +24,8 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
   const [requestedTime, setRequestedTime] = useState('');
   const [message, setMessage] = useState('');
   const [visitType, setVisitType] = useState<'IN_PERSON' | 'VIDEO_CALL'>('IN_PERSON');
-  const [guestCount, setGuestCount] = useState(1);
+  const [guestCount, setGuestCount] = useState('1');
+  const [guestCountError, setGuestCountError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
       setRequestedTime(visit.requestedTime);
       setMessage(visit.message || '');
       setVisitType(visit.visitType || 'IN_PERSON');
-      setGuestCount(visit.guestCount || 1);
+      setGuestCount(String(visit.guestCount || 1));
     }
   }, [visit]);
 
@@ -48,6 +49,14 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
       return;
     }
 
+    if (visitType === 'IN_PERSON') {
+      const guestNum = Number(guestCount);
+      if (!Number.isInteger(guestNum) || guestNum < 1 || guestNum > 10) {
+        setGuestCountError('Number of guests must be between 1 and 10');
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       await apiClient.visits.update(visit.id, {
@@ -59,6 +68,7 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
       });
       showToast('success', 'Visit request updated successfully');
       onOpenChange(false);
+      setGuestCountError('');
       onSuccess?.();
     } catch (error: any) {
       showToast('error', error.message || 'Failed to update visit request');
@@ -145,9 +155,31 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
                 min="1"
                 max="10"
                 value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(1, parseInt(e.target.value) || 1))}
+                error={!!guestCountError}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGuestCount(value);
+                  const num = Number(value);
+                  if (value && (!Number.isInteger(num) || num < 1 || num > 10)) {
+                    setGuestCountError('Number of guests must be between 1 and 10');
+                  } else {
+                    setGuestCountError('');
+                  }
+                }}
+                onBlur={() => {
+                  const value = Number(guestCount);
+                  if (Number.isFinite(value) && value >= 1 && value <= 10) {
+                    setGuestCount(String(value));
+                    setGuestCountError('');
+                  } else {
+                    setGuestCountError('Number of guests must be between 1 and 10');
+                  }
+                }}
                 required
               />
+              {guestCountError && (
+                <p className="text-sm text-error">{guestCountError}</p>
+              )}
             </div>
           )}
 
@@ -173,7 +205,7 @@ export function EditVisitDialog({ open, onOpenChange, visit, propertyTitle, onSu
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting || !!guestCountError}>
               {isSubmitting ? 'Updating...' : 'Update Request'}
             </Button>
           </DialogFooter>

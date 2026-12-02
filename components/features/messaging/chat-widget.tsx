@@ -223,9 +223,9 @@ export function ChatWidget() {
 
   return (
     <>
-      {/* Chat Widget Button */}
+      {/* Chat Widget Button - Desktop only (hidden on mobile) */}
       {!isOpen && (
-        <div className="fixed bottom-6 right-6 z-[100] md:bottom-8 md:right-8">
+        <div className="hidden md:block fixed bottom-6 right-6 z-[100] md:bottom-8 md:right-8">
           <Button
             onClick={handleOpenChat}
             size="icon"

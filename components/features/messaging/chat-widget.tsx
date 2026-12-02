@@ -83,10 +83,15 @@ export function ChatWidget() {
   // Listen for custom event to open chat with specific user
   useEffect(() => {
     const handleOpenChatWidget = async (event: Event) => {
-      const customEvent = event as CustomEvent<{ userId: string; propertyId?: string }>;
-      const { userId, propertyId } = customEvent.detail;
+      const customEvent = event as CustomEvent<{ userId?: string; propertyId?: string }>;
+      const { userId, propertyId } = customEvent.detail ?? {};
       setIsOpen(true);
       setIsMinimized(false);
+
+      if (!userId) {
+        setSelectedConversation(null);
+        return;
+      }
 
       // Try to find existing conversation
       const conversation = conversations.find(c => c.userId === userId);
@@ -223,9 +228,9 @@ export function ChatWidget() {
 
   return (
     <>
-      {/* Chat Widget Button - Desktop only (hidden on mobile) */}
+      {/* Chat Widget Button */}
       {!isOpen && (
-        <div className="hidden md:block fixed bottom-6 right-6 z-[100] md:bottom-8 md:right-8">
+        <div className="fixed bottom-6 right-6 z-[100] hidden md:block md:bottom-8 md:right-8">
           <Button
             onClick={handleOpenChat}
             size="icon"

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X, Home, Heart, LayoutDashboard, Building2, LogOut, User, ShieldCheck, Users, Settings, FileText, Receipt, ChevronDown, ChevronRight, Bell, Sun, Moon, Info, Languages } from 'lucide-react';
+import { Menu, X, Home, Heart, LayoutDashboard, Building2, LogOut, User, ShieldCheck, Users, Settings, FileText, Receipt, ChevronDown, ChevronRight, Bell, Sun, Moon, Info, Languages, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { useNotifications } from '@/features/notifications/notification-service';
@@ -11,6 +11,7 @@ import { useLocale } from '@/components/shared/language-provider';
 import { useTranslations } from '@/i18n';
 import { NotificationDropdown } from './notification-dropdown';
 import { useState, useEffect, useRef } from 'react';
+import { ChatWidget } from '@/components/features/messaging/chat-widget';
 
 export function Header() {
   const pathname = usePathname();
@@ -181,6 +182,14 @@ export function Header() {
             {isAuthenticated ? (
               <>
                 <NotificationDropdown />
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('openChatWidget'))}
+                  className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  aria-label="Messages"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </button>
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -237,6 +246,16 @@ export function Header() {
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center space-x-1">
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('openChatWidget'))}
+                className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                aria-label="Messages"
+              >
+                <MessageSquare className="h-5 w-5" />
+              </button>
+            )}
             <button
               className="p-2 rounded-lg hover:bg-muted"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -250,6 +269,9 @@ export function Header() {
             </button>
           </div>
         </div>
+
+        {/* Chat Widget */}
+        <ChatWidget />
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (

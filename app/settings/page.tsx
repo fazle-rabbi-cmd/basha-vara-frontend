@@ -79,7 +79,7 @@ function SettingsPageContent() {
     photoUrl: '',
   });
 
-  // Bio settings (role-specific)
+  // Bio settings (landlord only - tenants have it in tenant profile tab)
   const [bio, setBio] = useState('');
 
   // Location settings
@@ -150,10 +150,8 @@ function SettingsPageContent() {
         photoUrl: user.avatarUrl || '',
       });
 
-      // Load bio from role-specific profile
-      if (user.roles?.includes('tenant') && user.tenantProfile?.bio) {
-        setBio(user.tenantProfile.bio);
-      } else if (user.roles?.includes('landlord') && user.landlordProfile?.bio) {
+      // Load bio for landlords only (tenants have it in tenant profile tab)
+      if (user.roles?.includes('landlord') && user.landlordProfile?.bio) {
         setBio(user.landlordProfile.bio);
       }
     }
@@ -212,10 +210,8 @@ function SettingsPageContent() {
         homeDistrict: profileData.homeDistrict,
       });
 
-      // Update bio in role-specific profile
-      if (user?.roles?.includes('tenant')) {
-        await apiClient.users.updateTenantProfile({ bio });
-      } else if (user?.roles?.includes('landlord')) {
+      // Update bio for landlords only (tenants have it in tenant profile tab)
+      if (user?.roles?.includes('landlord')) {
         await apiClient.users.updateLandlordProfile({ bio });
       }
 
@@ -621,15 +617,17 @@ function SettingsPageContent() {
                         />
                       </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="bio">Bio</Label>
-                        <Input
-                          id="bio"
-                          value={bio}
-                          onChange={(e) => setBio(e.target.value)}
-                          placeholder="Tell us about yourself"
-                        />
-                      </div>
+                      {user?.roles?.includes('landlord') && (
+                        <div className="space-y-2">
+                          <Label htmlFor="bio">Bio</Label>
+                          <Input
+                            id="bio"
+                            value={bio}
+                            onChange={(e) => setBio(e.target.value)}
+                            placeholder="Tell tenants about yourself and your properties"
+                          />
+                        </div>
+                      )}
 
                       <Button type="submit" className="w-full" disabled={isSaving}>
                         <Save className="h-4 w-4 mr-2" />

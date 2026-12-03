@@ -182,14 +182,6 @@ export function Header() {
             {isAuthenticated ? (
               <>
                 <NotificationDropdown />
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('openChatWidget'))}
-                  className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  aria-label="Messages"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                </button>
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}

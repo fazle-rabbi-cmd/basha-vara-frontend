@@ -428,6 +428,10 @@ export const apiClient = {
 
   // Users & Profiles
   users: {
+    getMyProfile: async (): Promise<User> => {
+      const data = await fetchJson<any>('/users/me');
+      return normalizeUser(data);
+    },
     getPublicProfile: async (id: string): Promise<any> => {
       return fetchJson<any>(`/users/public/${id}`);
     },

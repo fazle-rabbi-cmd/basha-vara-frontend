@@ -647,6 +647,11 @@ function SettingsPageContent() {
                       <li>Increases your chances of getting shortlisted</li>
                       <li>Industry-standard practice on platforms like Zillow and Apartments.com</li>
                     </ul>
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <p className="text-xs text-muted-foreground">
+                        <strong>Required for profile completion:</strong> Government ID and Proof of Income. Other documents are optional but can strengthen your application.
+                      </p>
+                    </div>
                   </div>
 
                   <div className="space-y-6">
@@ -655,6 +660,7 @@ function SettingsPageContent() {
                         <CardTitle className="flex items-center gap-2">
                           <ShieldCheck className="h-5 w-5 text-primary" />
                           Government ID
+                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
                         </CardTitle>
                         <CardDescription>
                           Passport, National ID, or Driver's License
@@ -670,6 +676,7 @@ function SettingsPageContent() {
                         <CardTitle className="flex items-center gap-2">
                           <DollarSign className="h-5 w-5 text-primary" />
                           Proof of Income
+                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
                         </CardTitle>
                         <CardDescription>
                           Pay stubs, bank statements, or employment letter
@@ -685,6 +692,7 @@ function SettingsPageContent() {
                         <CardTitle className="flex items-center gap-2">
                           <User className="h-5 w-5 text-primary" />
                           Employment Letter
+                          <Badge variant="outline" className="ml-auto text-xs">Optional</Badge>
                         </CardTitle>
                         <CardDescription>
                           Employment verification letter from your employer
@@ -700,6 +708,7 @@ function SettingsPageContent() {
                         <CardTitle className="flex items-center gap-2">
                           <FileText className="h-5 w-5 text-primary" />
                           References
+                          <Badge variant="outline" className="ml-auto text-xs">Optional</Badge>
                         </CardTitle>
                         <CardDescription>
                           Previous landlord references or character references
@@ -715,6 +724,7 @@ function SettingsPageContent() {
                         <CardTitle className="flex items-center gap-2">
                           <FileText className="h-5 w-5 text-primary" />
                           Rental History
+                          <Badge variant="outline" className="ml-auto text-xs">Optional</Badge>
                         </CardTitle>
                         <CardDescription>
                           Previous rental agreements or history

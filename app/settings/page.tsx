@@ -381,18 +381,6 @@ function SettingsPageContent() {
     showToast('success', 'Data exported successfully');
   };
 
-  if (!isAuthenticated) {
-    return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          <div className="text-center py-12">
-            <p>Please log in to access settings</p>
-          </div>
-        </div>
-      </PageLayout>
-    );
-  }
-
   return (
     <ProtectedRoute>
       <PageLayout>

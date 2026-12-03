@@ -146,7 +146,7 @@ function SettingsPageContent() {
         fullName: user.name,
         email: user.email,
         phone: user.phone || '',
-        homeDistrict: user.homeDistrict || '',
+        homeDistrict: user.roles?.includes('landlord') ? (user.homeDistrict || '') : '',
         photoUrl: user.avatarUrl || '',
       });
 
@@ -207,7 +207,7 @@ function SettingsPageContent() {
         fullName: profileData.fullName,
         phone: profileData.phone,
         avatarUrl: profileData.photoUrl,
-        homeDistrict: profileData.homeDistrict,
+        homeDistrict: user?.roles?.includes('landlord') ? profileData.homeDistrict : undefined,
       });
 
       // Update bio for landlords only (tenants have it in tenant profile tab)
@@ -607,15 +607,17 @@ function SettingsPageContent() {
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="homeDistrict">Home District</Label>
-                        <Input
-                          id="homeDistrict"
-                          value={profileData.homeDistrict}
-                          onChange={(e) => setProfileData({ ...profileData, homeDistrict: e.target.value })}
-                          placeholder="e.g., Dhaka, Chattogram, Sylhet"
-                        />
-                      </div>
+                      {user?.roles?.includes('landlord') && (
+                        <div className="space-y-2">
+                          <Label htmlFor="homeDistrict">Home District</Label>
+                          <Input
+                            id="homeDistrict"
+                            value={profileData.homeDistrict}
+                            onChange={(e) => setProfileData({ ...profileData, homeDistrict: e.target.value })}
+                            placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                          />
+                        </div>
+                      )}
 
                       {user?.roles?.includes('landlord') && (
                         <div className="space-y-2">

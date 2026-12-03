@@ -480,6 +480,54 @@ export const apiClient = {
       }>('/users/me/profile-completion');
       return res || { percentage: 0, completed: [], missing: [] };
     },
+    getLocationPreference: async (): Promise<{
+      city: string;
+      district: string;
+      preferredAreas: string;
+      locationEnabled: boolean;
+    }> => {
+      const res = await fetchJson<{
+        city: string | null;
+        district: string | null;
+        preferredAreas: string | null;
+        locationEnabled: boolean;
+      }>('/users/me/location-preference');
+      return {
+        city: res?.city || '',
+        district: res?.district || '',
+        preferredAreas: res?.preferredAreas || '',
+        locationEnabled: res?.locationEnabled ?? true,
+      };
+    },
+    updateLocationPreference: async (dto: {
+      city?: string;
+      district?: string;
+      preferredAreas?: string;
+      locationEnabled?: boolean;
+    }) => {
+      return fetchJson<any>('/users/me/location-preference', {
+        method: 'PATCH',
+        body: JSON.stringify(dto),
+      });
+    },
+    getLocationSuggestions: async (params: {
+      level: 'district' | 'city' | 'area';
+      query: string;
+      district?: string;
+      city?: string;
+    }): Promise<Array<{ value: string; context?: string }>> => {
+      const queryParams = new URLSearchParams({
+        level: params.level,
+        query: params.query,
+      });
+      if (params.district) queryParams.append('district', params.district);
+      if (params.city) queryParams.append('city', params.city);
+      
+      const res = await fetchJson<Array<{ value: string; context?: string }>>(
+        `/properties/location-suggestions?${queryParams.toString()}`
+      );
+      return res || [];
+    },
   },
 
   // Messages
@@ -519,6 +567,23 @@ export const apiClient = {
 
   // Properties Catalog & Management
   properties: {
+    getLocationSuggestions: async (params: {
+      level: 'district' | 'city' | 'area';
+      query: string;
+      district?: string;
+      city?: string;
+    }): Promise<{ value: string; context: string }[]> => {
+      const query = new URLSearchParams({ level: params.level, query: params.query });
+      if (params.district) query.append('district', params.district);
+      if (params.city) query.append('city', params.city);
+      return (await fetchJson<{ value: string; context: string }[]>(
+        `/properties/location-suggestions?${query.toString()}`,
+        {},
+        0,
+        0,
+      )) || [];
+    },
+
     getAll: async (params?: PropertySearchParams): Promise<PaginatedResponse<Property>> => {
       const query = new URLSearchParams();
 
@@ -529,9 +594,11 @@ export const apiClient = {
       if (params?.sortOrder) query.append('sortOrder', params.sortOrder);
 
       if (params?.filters) {
-        const { area, city, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
+        const { area, areas, city, district, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
         if (area) query.append('area', area);
+        if (areas?.length) query.append('areas', areas.join(','));
         if (city) query.append('city', city);
+        if (district) query.append('district', district);
         if (minRent !== undefined) query.append('minRent', minRent.toString());
         if (maxRent !== undefined) query.append('maxRent', maxRent.toString());
         if (bedrooms !== undefined) query.append('bedrooms', bedrooms.toString());
@@ -565,9 +632,11 @@ export const apiClient = {
       if (params?.sortOrder) query.append('sortOrder', params.sortOrder);
 
       if (params?.filters) {
-        const { area, city, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
+        const { area, areas, city, district, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
         if (area) query.append('area', area);
+        if (areas?.length) query.append('areas', areas.join(','));
         if (city) query.append('city', city);
+        if (district) query.append('district', district);
         if (minRent !== undefined) query.append('minRent', minRent.toString());
         if (maxRent !== undefined) query.append('maxRent', maxRent.toString());
         if (bedrooms !== undefined) query.append('bedrooms', bedrooms.toString());

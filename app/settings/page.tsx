@@ -48,6 +48,7 @@ import { UserDocumentUpload, UserDocumentType } from '@/components/shared/user-d
 import { TenantProfileForm } from '@/components/features/profile/tenant-profile-form';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useTranslations } from '@/i18n';
+import { LocationAutocomplete } from '@/components/shared/location-autocomplete';
 
 function SettingsPageContent() {
   const { user, isAuthenticated, logout, refreshUser, userVersion } = useAuth();
@@ -85,10 +86,11 @@ function SettingsPageContent() {
   // Location settings
   const [locationEnabled, setLocationEnabled] = useState(true);
   const [locationData, setLocationData] = useState({
-    city: '',
     district: '',
+    city: '',
     preferredAreas: '',
   });
+  const [locationErrors, setLocationErrors] = useState<Record<string, string>>({});
 
   // Notification settings
   const [notifications, setNotifications] = useState({
@@ -177,6 +179,26 @@ function SettingsPageContent() {
       setActiveTab(tabParam);
     }
   }, [searchParams, activeTab]);
+
+  // Fetch location preferences
+  useEffect(() => {
+    if (user) {
+      const fetchLocationPreferences = async () => {
+        try {
+          const prefs = await apiClient.users.getLocationPreference();
+          setLocationData({
+            district: prefs.district || '',
+            city: prefs.city || '',
+            preferredAreas: prefs.preferredAreas || '',
+          });
+          setLocationEnabled(prefs.locationEnabled);
+        } catch (error) {
+          console.error('Failed to fetch location preferences:', error);
+        }
+      };
+      fetchLocationPreferences();
+    }
+  }, [user]);
 
   // Fetch profile completion
   const fetchCompletion = async () => {
@@ -285,11 +307,61 @@ function SettingsPageContent() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      localStorage.setItem('locationEnabled', JSON.stringify(locationEnabled));
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Validate inputs with hierarchical logic
+      const errors: Record<string, string> = {};
+
+      if (locationData.district && locationData.district.trim().length < 2) {
+        errors.district = 'District name must be at least 2 characters';
+      }
+
+      if (locationData.city && locationData.city.trim().length < 2) {
+        errors.city = 'City name must be at least 2 characters';
+      }
+
+      // City requires district to be selected first (for better suggestions)
+      if (locationData.city && !locationData.district) {
+        errors.city = 'Please select a district first for better city suggestions';
+      }
+
+      if (locationData.preferredAreas) {
+        const areas = locationData.preferredAreas.split(',').map(a => a.trim()).filter(a => a);
+        if (areas.length > 10) {
+          errors.preferredAreas = 'Maximum 10 areas allowed';
+        }
+        for (const area of areas) {
+          if (area.length < 2) {
+            errors.preferredAreas = 'Each area name must be at least 2 characters';
+            break;
+          }
+        }
+      }
+
+      if (Object.keys(errors).length > 0) {
+        setLocationErrors(errors);
+        showToast('error', 'Please fix the validation errors');
+        setIsSaving(false);
+        return;
+      }
+
+      setLocationErrors({});
+      const preferredAreas = [...new Map(
+        locationData.preferredAreas
+          .split(',')
+          .map((area) => area.trim())
+          .filter(Boolean)
+          .map((area) => [area.toLocaleLowerCase(), area]),
+      ).values()].join(', ');
+
+      await apiClient.users.updateLocationPreference({
+        district: locationData.district.trim(),
+        city: locationData.city.trim(),
+        preferredAreas,
+        locationEnabled,
+      });
       showToast('success', 'Location settings updated');
-    } catch (error) {
-      showToast('error', 'Failed to update location settings');
+    } catch (error: any) {
+      console.error('Failed to update location settings:', error);
+      showToast('error', error?.message || 'Failed to update location settings');
     } finally {
       setIsSaving(false);
     }
@@ -748,9 +820,9 @@ function SettingsPageContent() {
                     <form onSubmit={handleLocationSave} className="space-y-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="font-medium">Enable Location Services</h3>
+                          <h3 className="font-medium">Use saved locations in property search</h3>
                           <p className="text-sm text-muted-foreground">
-                            Allow app to access your location for better property recommendations
+                            Lets you apply these locations while browsing. This does not access your device location.
                           </p>
                         </div>
                         <Switch
@@ -761,34 +833,62 @@ function SettingsPageContent() {
 
                       <Separator />
 
-                      <div className="space-y-2">
-                        <Label htmlFor="city">City</Label>
-                        <Input
-                          id="city"
-                          value={locationData.city}
-                          onChange={(e) => setLocationData({ ...locationData, city: e.target.value })}
-                          placeholder="e.g., Dhaka"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="district">District</Label>
-                        <Input
-                          id="district"
+                      <div className="space-y-4">
+                        <LocationAutocomplete
+                          label="District"
                           value={locationData.district}
-                          onChange={(e) => setLocationData({ ...locationData, district: e.target.value })}
-                          placeholder="e.g., Dhaka District"
+                          onChange={(value) => {
+                            setLocationData({ ...locationData, district: value, city: '', preferredAreas: '' });
+                            if (locationErrors.district) {
+                              setLocationErrors({ ...locationErrors, district: '' });
+                            }
+                          }}
+                          placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                          level="district"
+                          error={locationErrors.district}
                         />
-                      </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="preferredAreas">Preferred Areas</Label>
-                        <Input
-                          id="preferredAreas"
-                          value={locationData.preferredAreas}
-                          onChange={(e) => setLocationData({ ...locationData, preferredAreas: e.target.value })}
-                          placeholder="e.g., Dhanmondi, Gulshan, Banani"
+                        <LocationAutocomplete
+                          label="City"
+                          value={locationData.city}
+                          onChange={(value) => {
+                            setLocationData({ ...locationData, city: value, preferredAreas: '' });
+                            if (locationErrors.city) {
+                              setLocationErrors({ ...locationErrors, city: '' });
+                            }
+                          }}
+                          placeholder="e.g., Dhaka, Chattogram"
+                          parentValue={locationData.district}
+                          level="city"
+                          error={locationErrors.city}
                         />
+
+                        <LocationAutocomplete
+                          label="Preferred Areas"
+                          value={locationData.preferredAreas}
+                          onChange={(value) => {
+                            setLocationData({ ...locationData, preferredAreas: value });
+                            if (locationErrors.preferredAreas) {
+                              setLocationErrors({ ...locationErrors, preferredAreas: '' });
+                            }
+                          }}
+                          placeholder="e.g., Dhanmondi, Gulshan, Banani"
+                          parentValue={locationData.city}
+                          districtValue={locationData.district}
+                          level="area"
+                          error={locationErrors.preferredAreas}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Suggestions combine OpenStreetMap data with published listings. Each selection narrows the next level; you can also enter locations manually and add up to 10 preferred areas.
+                        </p>
+                        <a
+                          href="https://www.openstreetmap.org/copyright"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        >
+                          Map data © OpenStreetMap contributors
+                        </a>
                       </div>
 
                       <Button type="submit" className="w-full" disabled={isSaving}>

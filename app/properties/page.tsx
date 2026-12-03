@@ -60,6 +60,12 @@ function PropertiesPageContent() {
     ...localSearchParams.filters,
     amenities: localSearchParams.filters?.amenities ?? [],
   }));
+  const [savedLocationPreferences, setSavedLocationPreferences] = useState<{
+    city: string;
+    district: string;
+    preferredAreas: string;
+    locationEnabled: boolean;
+  } | null>(null);
   const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [amenitiesLoading, setAmenitiesLoading] = useState(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -79,6 +85,26 @@ function PropertiesPageContent() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      setSavedLocationPreferences(null);
+      return;
+    }
+
+    let active = true;
+    apiClient.users.getLocationPreference()
+      .then((preferences) => {
+        if (active) setSavedLocationPreferences(preferences);
+      })
+      .catch(() => {
+        if (active) setSavedLocationPreferences(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.id]);
 
   // Debounce search input updates to query params
   useEffect(() => {
@@ -127,6 +153,60 @@ function PropertiesPageContent() {
     value: PropertySearchFilters[K] | undefined,
   ) => {
     setDraftFilters((previous) => ({ ...previous, [key]: value }));
+  };
+
+  const handleAreaFilterChange = (value: string) => {
+    const areas = [...new Set(value.split(',').map((area) => area.trim()).filter(Boolean))];
+    setDraftFilters((previous) => ({
+      ...previous,
+      area: undefined,
+      areas: areas.length ? areas : undefined,
+    }));
+  };
+
+  const toggleQuickArea = (selectedArea: string) => {
+    const currentAreas = localSearchParams.filters?.areas ??
+      (localSearchParams.filters?.area ? [localSearchParams.filters.area] : []);
+    const nextAreas = currentAreas.includes(selectedArea)
+      ? currentAreas.filter((area) => area !== selectedArea)
+      : [...currentAreas, selectedArea];
+    const areaFilters = {
+      area: undefined,
+      areas: nextAreas.length ? nextAreas : undefined,
+    };
+
+    setDraftFilters((previous) => ({ ...previous, ...areaFilters }));
+    setSearchParams((previous) => ({
+      ...previous,
+      page: 1,
+      filters: { ...previous.filters, ...areaFilters },
+    }));
+  };
+
+  const preferredAreas = savedLocationPreferences?.preferredAreas
+    .split(',')
+    .map((area) => area.trim())
+    .filter(Boolean) ?? [];
+  const hasSavedLocations = Boolean(
+    savedLocationPreferences?.locationEnabled &&
+    (savedLocationPreferences.district || savedLocationPreferences.city || preferredAreas.length),
+  );
+
+  const applySavedLocations = () => {
+    if (!savedLocationPreferences || !hasSavedLocations) return;
+
+    const locationFilters: Partial<PropertySearchFilters> = {
+      district: savedLocationPreferences.district || undefined,
+      city: savedLocationPreferences.city || undefined,
+      area: undefined,
+      areas: preferredAreas.length ? preferredAreas : undefined,
+    };
+    setDraftFilters((previous) => ({ ...previous, ...locationFilters }));
+    setSearchParams((previous) => ({
+      ...previous,
+      page: 1,
+      filters: { ...previous.filters, ...locationFilters },
+    }));
   };
 
   const handleAmenityChange = (amenityId: string, checked: boolean) => {
@@ -208,6 +288,22 @@ function PropertiesPageContent() {
           </p>
         </div>
 
+        {hasSavedLocations && (
+          <div className="mb-5 flex flex-col gap-3 border-y border-border py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2 text-sm text-muted-foreground">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>
+                Saved locations: {[savedLocationPreferences?.district, savedLocationPreferences?.city, ...preferredAreas]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={applySavedLocations}>
+              Use saved locations
+            </Button>
+          </div>
+        )}
+
         {!isMobile ? (
           <div className="flex flex-col lg:flex-row gap-8">
             {/* Sidebar Filters - Desktop */}
@@ -228,12 +324,22 @@ function PropertiesPageContent() {
                     <div className="space-y-6">
                     {/* Area */}
                     <div className="space-y-2">
-                      <label htmlFor="filter-area" className="text-sm font-medium">{t.common.properties.area}</label>
+                      <label htmlFor="filter-area" className="text-sm font-medium">Areas</label>
                       <Input
                         id="filter-area"
-                        placeholder="e.g. Dhanmondi"
-                        value={draftFilters.area ?? ''}
-                        onChange={(event) => handleFilterChange('area', event.target.value || undefined)}
+                        placeholder="e.g. Dhanmondi, Gulshan"
+                        value={draftFilters.areas?.join(', ') ?? draftFilters.area ?? ''}
+                        onChange={(event) => handleAreaFilterChange(event.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label htmlFor="filter-district" className="text-sm font-medium">District</label>
+                      <Input
+                        id="filter-district"
+                        placeholder="e.g. Dhaka"
+                        value={draftFilters.district ?? ''}
+                        onChange={(event) => handleFilterChange('district', event.target.value || undefined)}
                       />
                     </div>
 
@@ -552,7 +658,7 @@ function PropertiesPageContent() {
             {/* Quick Filter Chips Rail - Mobile */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 text-xs">
               {[
-                { label: t.common.actions.all, active: !localSearchParams.filters?.propertyType && !localSearchParams.filters?.area, onClick: handleClearFilters },
+                { label: t.common.actions.all, active: !localSearchParams.filters?.propertyType && !localSearchParams.filters?.area && !localSearchParams.filters?.areas?.length && !localSearchParams.filters?.city && !localSearchParams.filters?.district, onClick: handleClearFilters },
                 { label: t.common.properties.propertyTypes.apartment, active: localSearchParams.filters?.propertyType === 'apartment', onClick: () => {
                   triggerHaptic();
                   const nextType = localSearchParams.filters?.propertyType === 'apartment' ? undefined : 'apartment';
@@ -565,23 +671,17 @@ function PropertiesPageContent() {
                   handleFilterChange('propertyType', nextType as any);
                   setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, propertyType: nextType as any } }));
                 }},
-                { label: 'Dhanmondi', active: localSearchParams.filters?.area === 'Dhanmondi', onClick: () => {
+                { label: 'Dhanmondi', active: localSearchParams.filters?.area === 'Dhanmondi' || Boolean(localSearchParams.filters?.areas?.includes('Dhanmondi')), onClick: () => {
                   triggerHaptic();
-                  const nextArea = localSearchParams.filters?.area === 'Dhanmondi' ? undefined : 'Dhanmondi';
-                  handleFilterChange('area', nextArea);
-                  setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, area: nextArea } }));
+                  toggleQuickArea('Dhanmondi');
                 }},
-                { label: 'Gulshan', active: localSearchParams.filters?.area === 'Gulshan', onClick: () => {
+                { label: 'Gulshan', active: localSearchParams.filters?.area === 'Gulshan' || Boolean(localSearchParams.filters?.areas?.includes('Gulshan')), onClick: () => {
                   triggerHaptic();
-                  const nextArea = localSearchParams.filters?.area === 'Gulshan' ? undefined : 'Gulshan';
-                  handleFilterChange('area', nextArea);
-                  setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, area: nextArea } }));
+                  toggleQuickArea('Gulshan');
                 }},
-                { label: 'Uttara', active: localSearchParams.filters?.area === 'Uttara', onClick: () => {
+                { label: 'Uttara', active: localSearchParams.filters?.area === 'Uttara' || Boolean(localSearchParams.filters?.areas?.includes('Uttara')), onClick: () => {
                   triggerHaptic();
-                  const nextArea = localSearchParams.filters?.area === 'Uttara' ? undefined : 'Uttara';
-                  handleFilterChange('area', nextArea);
-                  setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, area: nextArea } }));
+                  toggleQuickArea('Uttara');
                 }},
               ].map((chip) => (
                 <button
@@ -617,12 +717,22 @@ function PropertiesPageContent() {
                   <div className="space-y-4">
                     {/* Area */}
                     <div className="space-y-2">
-                      <label htmlFor="filter-area-mobile" className="text-sm font-medium">Area</label>
+                      <label htmlFor="filter-area-mobile" className="text-sm font-medium">Areas</label>
                       <Input
                         id="filter-area-mobile"
-                        placeholder="e.g. Dhanmondi"
-                        value={draftFilters.area ?? ''}
-                        onChange={(event) => handleFilterChange('area', event.target.value || undefined)}
+                        placeholder="e.g. Dhanmondi, Gulshan"
+                        value={draftFilters.areas?.join(', ') ?? draftFilters.area ?? ''}
+                        onChange={(event) => handleAreaFilterChange(event.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label htmlFor="filter-district-mobile" className="text-sm font-medium">District</label>
+                      <Input
+                        id="filter-district-mobile"
+                        placeholder="e.g. Dhaka"
+                        value={draftFilters.district ?? ''}
+                        onChange={(event) => handleFilterChange('district', event.target.value || undefined)}
                       />
                     </div>
 

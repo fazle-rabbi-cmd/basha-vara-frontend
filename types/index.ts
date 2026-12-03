@@ -279,7 +279,9 @@ export interface Notification {
 
 export interface PropertySearchFilters {
   area?: string;
+  areas?: string[];
   city?: string;
+  district?: string;
   minRent?: number;
   maxRent?: number;
   bedrooms?: number;

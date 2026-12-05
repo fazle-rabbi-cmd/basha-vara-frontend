@@ -37,7 +37,7 @@ function PropertiesPageContent() {
   const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
   const { isMobile, triggerHaptic } = usePlatform();
   const t = useTranslations();
-  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
   const [localSearchParams, setSearchParams] = useState<PropertySearchParams>(() => {
@@ -603,27 +603,59 @@ function PropertiesPageContent() {
                 <p className="text-sm text-muted-foreground" aria-live="polite">
                   {isLoading ? 'Updating results...' : `${pagination.total} properties found`}
                 </p>
-                <div className="flex items-center gap-2">
-                  <label htmlFor="sort-properties" className="whitespace-nowrap text-sm text-muted-foreground">{t.common.properties.sortBy}</label>
-                  <Select
-                    id="sort-properties"
-                    value={`${localSearchParams.sortBy}-${localSearchParams.sortOrder}`}
-                    onChange={(event) => handleSortChange(event.target.value)}
-                    className="w-full sm:w-56"
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="sort-properties" className="whitespace-nowrap text-sm text-muted-foreground">{t.common.properties.sortBy}</label>
+                    <Select
+                      id="sort-properties"
+                      value={`${localSearchParams.sortBy}-${localSearchParams.sortOrder}`}
+                      onChange={(event) => handleSortChange(event.target.value)}
+                      className="w-full sm:w-56"
+                    >
+                      <option value="createdAt-desc">Newest first</option>
+                      <option value="createdAt-asc">Oldest first</option>
+                      <option value="rent-asc">Rent: low to high</option>
+                      <option value="rent-desc">Rent: high to low</option>
+                      <option value="bedrooms-desc">Most bedrooms</option>
+                      <option value="viewCount-desc">Most viewed</option>
+                      <option value="favouriteCount-desc">Most saved</option>
+                    </Select>
+                  </div>
+                  <div
+                    className="rounded-lg border border-border bg-background/95 p-1 shadow-sm"
+                    role="group"
+                    aria-label="Property view"
                   >
-                    <option value="createdAt-desc">Newest first</option>
-                    <option value="createdAt-asc">Oldest first</option>
-                    <option value="rent-asc">Rent: low to high</option>
-                    <option value="rent-desc">Rent: high to low</option>
-                    <option value="bedrooms-desc">Most bedrooms</option>
-                    <option value="viewCount-desc">Most viewed</option>
-                    <option value="favouriteCount-desc">Most saved</option>
-                  </Select>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('list')}
+                        aria-pressed={viewMode === 'list'}
+                        className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                      >
+                        <List className="h-4 w-4" />
+                        List
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('map')}
+                        aria-pressed={viewMode === 'map'}
+                        className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${viewMode === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                      >
+                        <Map className="h-4 w-4" />
+                        Map
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Results */}
-              {isLoading ? (
+              {viewMode === 'map' ? (
+                <div className="rounded-xl border border-border/80 overflow-hidden" style={{ height: 'calc(100vh - 280px)', minHeight: '500px' }}>
+                  <PropertyMap properties={properties} height="100%" />
+                </div>
+              ) : isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3, 4, 5, 6].map((i) => (
                     <PropertyCardSkeleton key={i} />
@@ -974,7 +1006,7 @@ function PropertiesPageContent() {
             </div>
 
             {/* Content: Map View or List View */}
-            {mobileView === 'map' ? (
+            {viewMode === 'map' ? (
               <div className="mt-2 min-h-[22.5rem] overflow-hidden rounded-xl border border-border/80" style={{ height: 'min(65dvh, 36rem)' }}>
                 <PropertyMap properties={properties} height="100%" />
               </div>
@@ -1050,10 +1082,10 @@ function PropertiesPageContent() {
                   type="button"
                   onClick={() => {
                     triggerHaptic();
-                    setMobileView('list');
+                    setViewMode('list');
                   }}
-                  aria-pressed={mobileView === 'list'}
-                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${mobileView === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                  aria-pressed={viewMode === 'list'}
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                 >
                   <List className="h-4 w-4" />
                   List
@@ -1062,10 +1094,10 @@ function PropertiesPageContent() {
                   type="button"
                   onClick={() => {
                     triggerHaptic();
-                    setMobileView('map');
+                    setViewMode('map');
                   }}
-                  aria-pressed={mobileView === 'map'}
-                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${mobileView === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                  aria-pressed={viewMode === 'map'}
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${viewMode === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                 >
                   <Map className="h-4 w-4" />
                   Map

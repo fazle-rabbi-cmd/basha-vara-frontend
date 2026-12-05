@@ -236,6 +236,15 @@ textarea:disabled {
   -webkit-user-select: text;
 }
 
+/* Scrollbar utilities */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Mobile */
 @media (max-width: 768px) {
   /* iOS auto-zoom prevent */

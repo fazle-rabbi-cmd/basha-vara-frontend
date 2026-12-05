@@ -163,65 +163,73 @@ export default function NotificationsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">Notifications</h1>
-          <p className="text-muted-foreground">
+      <div className="container mx-auto px-4 py-4 md:py-8 max-w-4xl">
+        <div className="mb-6 md:mb-8">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">Notifications</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             {unreadCount > 0 ? `You have ${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'All caught up!'}
           </p>
         </div>
 
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <Button
-            variant={filter === 'all' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFilter('all')}
-          >
-            All
-          </Button>
-          <Button
-            variant={filter === 'unread' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFilter('unread')}
-          >
-            Unread {unreadCount > 0 && <Badge variant="error" className="ml-2">{unreadCount}</Badge>}
-          </Button>
-          <Button
-            variant={filter === 'visits' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFilter('visits')}
-          >
-            <Calendar className="h-4 w-4 mr-2" />
-            Visits
-          </Button>
-          <Button
-            variant={filter === 'applications' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFilter('applications')}
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            Applications
-          </Button>
-          <Button
-            variant={filter === 'properties' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFilter('properties')}
-          >
-            <User className="h-4 w-4 mr-2" />
-            Properties
-          </Button>
-
-          {unreadCount > 0 && (
+        <div className="mb-6">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide md:flex-wrap md:overflow-visible md:pb-0">
             <Button
-              variant="ghost"
+              variant={filter === 'all' ? 'default' : 'outline'}
               size="sm"
-              onClick={handleMarkAllAsRead}
-              className="ml-auto"
+              onClick={() => setFilter('all')}
+              className="flex-shrink-0"
             >
-              <CheckCircle className="h-4 w-4 mr-2" />
-              Mark all as read
+              All
             </Button>
-          )}
+            <Button
+              variant={filter === 'unread' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilter('unread')}
+              className="flex-shrink-0"
+            >
+              Unread {unreadCount > 0 && <Badge variant="error" className="ml-2">{unreadCount}</Badge>}
+            </Button>
+            <Button
+              variant={filter === 'visits' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilter('visits')}
+              className="flex-shrink-0"
+            >
+              <Calendar className="h-4 w-4 mr-2" />
+              Visits
+            </Button>
+            <Button
+              variant={filter === 'applications' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilter('applications')}
+              className="flex-shrink-0"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              Applications
+            </Button>
+            <Button
+              variant={filter === 'properties' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilter('properties')}
+              className="flex-shrink-0"
+            >
+              <User className="h-4 w-4 mr-2" />
+              Properties
+            </Button>
+
+            {unreadCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleMarkAllAsRead}
+                className="flex-shrink-0 md:ml-auto"
+              >
+                <CheckCircle className="h-4 w-4 mr-2" />
+                <span className="hidden md:inline">Mark all as read</span>
+                <span className="md:hidden">All read</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
@@ -246,37 +254,40 @@ export default function NotificationsPage() {
                 }`}
                 onClick={() => handleNotificationClick(notification)}
               >
-                <div className="flex items-start gap-4">
-                  <div className={`p-3 rounded-full ${getNotificationColor(notification.type)} flex-shrink-0`}>
+                <div className="flex items-start gap-3 md:gap-4">
+                  <div className={`p-2 md:p-3 rounded-full ${getNotificationColor(notification.type)} flex-shrink-0`}>
                     {getNotificationIcon(notification.type)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-foreground mb-1">
-                          {notification.title}
-                        </h3>
-                        <p className="text-sm text-muted-foreground mb-2">
+                    <div className="flex items-start justify-between gap-2 md:gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-semibold text-foreground text-base md:text-sm">
+                            {notification.title}
+                          </h3>
+                          {!notification.isRead && (
+                            <Badge variant="error" className="text-xs flex-shrink-0">
+                              New
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-2 line-clamp-2 md:line-clamp-none">
                           {notification.message}
                         </p>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Clock className="h-3 w-3" />
-                          <span>{formatTime(new Date(notification.createdAt))}</span>
-                          <span>•</span>
-                          <span>{formatDate(new Date(notification.createdAt))}</span>
+                          <Clock className="h-3 w-3 flex-shrink-0" />
+                          <span className="truncate">{formatTime(new Date(notification.createdAt))}</span>
+                          <span className="hidden md:inline">•</span>
+                          <span className="hidden md:inline truncate">{formatDate(new Date(notification.createdAt))}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {!notification.isRead && (
-                          <Badge variant="error" className="text-xs">
-                            New
-                          </Badge>
-                        )}
+                      <div className="flex items-center gap-1 flex-shrink-0">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={(e) => handleMarkAsRead(notification.id, e)}
                           title="Mark as read"
+                          className="h-8 w-8 p-0 md:h-auto md:w-auto md:px-2"
                         >
                           <CheckCircle className="h-4 w-4" />
                         </Button>
@@ -285,6 +296,7 @@ export default function NotificationsPage() {
                           size="sm"
                           onClick={(e) => handleDelete(notification.id, e)}
                           title="Delete"
+                          className="h-8 w-8 p-0 md:h-auto md:w-auto md:px-2"
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>

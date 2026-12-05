@@ -975,7 +975,7 @@ function PropertiesPageContent() {
 
             {/* Content: Map View or List View */}
             {mobileView === 'map' ? (
-              <div className="mt-2 min-h-[20rem] overflow-hidden rounded-xl border border-border/80" style={{ height: 'min(60dvh, 32rem)' }}>
+              <div className="mt-2 min-h-[22.5rem] overflow-hidden rounded-xl border border-border/80" style={{ height: 'min(65dvh, 36rem)' }}>
                 <PropertyMap properties={properties} height="100%" />
               </div>
             ) : (

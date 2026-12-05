@@ -23,6 +23,24 @@ const cache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_DURATION = 2 * 60 * 1000;
 const pendingRequests = new Map<string, Promise<any>>();
 
+export interface LandlordVisitQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: 'pending' | 'accepted' | 'declined' | 'completed' | 'cancelled' | 'expired';
+  propertyId?: string;
+}
+
+export interface LandlordVisitRecord extends Omit<VisitRequest, 'landlordId'> {
+  property?: Pick<Property, 'id' | 'title' | 'area' | 'city' | 'photos'>;
+  tenant?: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    tenantInfo?: Record<string, unknown>;
+  };
+}
+
 class ApiError extends Error {
   statusCode: number;
   data: any;
@@ -904,12 +922,29 @@ export const apiClient = {
       });
     },
 
-    getLandlordVisits: async (): Promise<any[]> => {
-      const res = await fetchJson<any[]>('/landlord/visits');
-      return (res || []).map((v) => ({
+    getLandlordVisits: async (params: LandlordVisitQuery = {}): Promise<PaginatedResponse<LandlordVisitRecord>> => {
+      const query = new URLSearchParams({
+        page: String(params.page ?? 1),
+        pageSize: String(params.pageSize ?? 25),
+      });
+      if (params.search?.trim()) query.set('search', params.search.trim());
+      if (params.status) query.set('status', params.status);
+      if (params.propertyId) query.set('propertyId', params.propertyId);
+
+      const res = await fetchJson<{
+        data: any[];
+        page: number;
+        pageSize: number;
+        total: number;
+        totalPages: number;
+      }>(`/landlord/visits?${query.toString()}`);
+
+      return {
+        data: (res?.data || []).map((v) => ({
         id: v.id,
         propertyId: v.propertyId,
         tenantId: v.tenantId,
+        landlordId: v.property?.landlordId || '',
         tenant: v.tenant ? {
           id: v.tenant.id,
           name: v.tenant.fullName || 'Prospective Tenant',
@@ -937,6 +972,7 @@ export const apiClient = {
           } : undefined,
         } : undefined,
         propertyTitle: v.property?.title || 'Rental Property',
+        property: v.property ? normalizeProperty(v.property) : undefined,
         requestedDate: new Date(v.requestedDate),
         requestedTime: v.requestedTime,
         status: v.status?.toLowerCase() || 'pending',
@@ -951,7 +987,13 @@ export const apiClient = {
         tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
         visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
         createdAt: new Date(v.createdAt),
-      }));
+        updatedAt: new Date(v.updatedAt),
+      })),
+      page: res?.page || params.page || 1,
+      limit: res?.pageSize || params.pageSize || 25,
+      total: res?.total || 0,
+      totalPages: res?.totalPages || 0,
+      };
     },
 
     updateStatus: async (visitId: string, status: string) => {
@@ -1029,10 +1071,18 @@ export const apiClient = {
       }));
     },
 
-    getLandlordApplications: async (propertyId?: string): Promise<any[]> => {
-      const query = propertyId ? `?propertyId=${propertyId}` : '';
-      const res = await fetchJson<any[]>(`/landlord/applications${query}`);
-      return (res || []).map((app) => ({
+    getLandlordApplications: async (params: { propertyId?: string; page?: number; pageSize?: number; search?: string; status?: string } = {}): Promise<{ data: any[]; page: number; pageSize: number; total: number; totalPages: number }> => {
+      const query = new URLSearchParams({
+        page: String(params.page ?? 1),
+        pageSize: String(params.pageSize ?? 25),
+      });
+      if (params.propertyId) query.set('propertyId', params.propertyId);
+      if (params.search?.trim()) query.set('search', params.search.trim());
+      if (params.status) query.set('status', params.status);
+      const res = await fetchJson<any>(`/landlord/applications?${query.toString()}`);
+      const applications = Array.isArray(res) ? res : (res?.data || []);
+      return {
+        data: applications.map((app: any) => ({
         id: app.id,
         propertyId: app.propertyId,
         tenantId: app.tenantId,
@@ -1048,7 +1098,12 @@ export const apiClient = {
         proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
         verifiedVisitId: app.verifiedVisitId,
         createdAt: new Date(app.createdAt),
-      }));
+        })),
+        page: res?.page || params.page || 1,
+        pageSize: res?.pageSize || params.pageSize || 25,
+        total: res?.total || applications.length,
+        totalPages: res?.totalPages || (applications.length ? 1 : 0),
+      };
     },
 
     updateStatus: async (applicationId: string, status: string) => {

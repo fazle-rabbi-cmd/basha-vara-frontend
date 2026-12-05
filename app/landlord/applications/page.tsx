@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Search, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye, ExternalLink } from 'lucide-react';
 import { ApplicationPipelineStepper } from '@/components/features/application-pipeline-stepper';
 import { UserContactDisplay } from '@/components/shared/user-contact-display';
 import { PaymentDialog } from '@/components/features/payment/payment-dialog';
@@ -30,6 +32,7 @@ interface UserInfo {
 interface TenantInfo {
   id: string;
   name: string;
+  avatarUrl?: string;
   email?: string;
   phone?: string;
   emailVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
@@ -45,7 +48,7 @@ interface TenantInfo {
     nationality?: string;
   };
 }
-import { useEffect, useState, useRef, Suspense } from 'react';
+import { useEffect, useState, useRef, Suspense, Fragment } from 'react';
 import { formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { LandlordRoute } from '@/features/auth/protected-route';
@@ -55,7 +58,7 @@ function LandlordApplicationsContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const propertyIdFilter = searchParams.get('propertyId');
-  const { applications, fetchApplications, shortlistApplication, reviewApplication, acceptApplication, declineApplication } = useApplications(user?.id || '', 'landlord');
+  const { applications, pagination, fetchApplications, shortlistApplication, reviewApplication, acceptApplication, declineApplication } = useApplications(user?.id || '', 'landlord');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
   const [applicationDetails, setApplicationDetails] = useState<Array<RentalApplication & { property?: Property; tenant?: TenantInfo }>>([]);
@@ -74,10 +77,22 @@ function LandlordApplicationsContent() {
   const [leaseAgreementDialogOpen, setLeaseAgreementDialogOpen] = useState(false);
   const [policeVerificationDialogOpen, setPoliceVerificationDialogOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<any>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTenantApplication, setSelectedTenantApplication] = useState<(RentalApplication & { property?: Property; tenant?: TenantInfo }) | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [previewDocument, setPreviewDocument] = useState<any>(null);
 
   const loadApplications = async () => {
     setIsLoading(true);
-    await fetchApplications();
+    const fetchedApplications = await fetchApplications({
+      page,
+      pageSize,
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: searchQuery || undefined,
+    });
 
     if (propertyIdFilter) {
       try {
@@ -92,7 +107,7 @@ function LandlordApplicationsContent() {
 
     // Fetch property and tenant details for each application
     const details = await Promise.all(
-      applications.map(async (a) => {
+      (fetchedApplications || []).map(async (a: any) => {
         try {
           const [property, userProfile, documents] = await Promise.all([
             apiClient.properties.getById(a.propertyId),
@@ -127,13 +142,22 @@ function LandlordApplicationsContent() {
       hasLoadedRef.current = true;
       loadApplications();
     }
-  }, [user?.id, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, searchQuery, propertyIdFilter, pageSize]);
 
   useEffect(() => {
     if (hasLoadedRef.current) {
       loadApplications();
     }
-  }, [propertyIdFilter, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [propertyIdFilter, statusFilter, page, pageSize, searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update applicationDetails when applications change (after initial load)
   useEffect(() => {
@@ -168,6 +192,36 @@ function LandlordApplicationsContent() {
       });
     }
   }, [applications, propertyIdFilter, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openTenantProfile = async (applicationId: string) => {
+    const application = applicationDetails.find((item) => item.id === applicationId);
+    if (!application?.tenant) return;
+    setSelectedTenantApplication(application);
+    setProfileLoading(true);
+    try {
+      const [publicProfile, tenantContact, documents] = await Promise.all([
+        apiClient.users.getPublicProfile(application.tenantId).catch(() => null),
+        apiClient.users.getById(application.tenantId).catch(() => null),
+        apiClient.userDocuments.getUserDocuments(application.tenantId).catch(() => []),
+      ]);
+      const enriched = {
+        ...application,
+        tenant: {
+          ...application.tenant,
+          name: publicProfile?.fullName || tenantContact?.name || application.tenant.name,
+          avatarUrl: publicProfile?.avatarUrl || tenantContact?.avatarUrl,
+          email: tenantContact?.email,
+          phone: tenantContact?.phone,
+          emailVisibility: tenantContact?.emailVisibility,
+          phoneVisibility: tenantContact?.phoneVisibility,
+          documents,
+        },
+      };
+      setSelectedTenantApplication(enriched);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   const handleReview = async (applicationId: string) => {
     setProcessingAppId(applicationId);
@@ -320,6 +374,22 @@ function LandlordApplicationsContent() {
             )}
           </div>
 
+          <div className="mb-4 rounded-lg border border-border bg-card p-3">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="relative w-full md:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search applicant, property, or area" aria-label="Search applications" className="pl-9" />
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={String(pageSize)} onChange={(event) => setPageSize(Number(event.target.value))} aria-label="Applications per page" className="w-32">
+                  <option value="10">10 / page</option>
+                  <option value="25">25 / page</option>
+                  <option value="50">50 / page</option>
+                </Select>
+              </div>
+            </div>
+          </div>
+
           {/* Status Filter */}
           {!filterPropertyTitle && (
             <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -329,21 +399,21 @@ function LandlordApplicationsContent() {
                 size="sm"
                 onClick={() => setStatusFilter('all')}
               >
-                All ({applications.length})
+                All
               </Button>
               <Button
                 variant={statusFilter === 'submitted' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setStatusFilter('submitted')}
               >
-                Submitted ({applications.filter(a => a.status?.toLowerCase() === 'submitted').length})
+                Submitted
               </Button>
               <Button
                 variant={statusFilter === 'under_review' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setStatusFilter('under_review')}
               >
-                Under Review ({applications.filter(a => a.status?.toLowerCase() === 'under_review').length})
+                Under Review
               </Button>
               <Button
                 variant={statusFilter === 'shortlisted' ? 'default' : 'outline'}
@@ -351,14 +421,14 @@ function LandlordApplicationsContent() {
                 onClick={() => setStatusFilter('shortlisted')}
               >
                 <Star className="h-3 w-3 mr-1" />
-                Shortlisted ({applications.filter(a => a.status?.toLowerCase() === 'shortlisted').length})
+                Shortlisted
               </Button>
               <Button
                 variant={statusFilter === 'selected' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setStatusFilter('selected')}
               >
-                Selected ({applications.filter(a => a.status?.toLowerCase() === 'selected').length})
+                Selected
               </Button>
             </div>
           )}
@@ -374,6 +444,8 @@ function LandlordApplicationsContent() {
             </CardContent>
           </Card>
         ) : (
+          <>
+          {false && (
           <div className="space-y-2">
             {applicationDetails.map((app) => (
               <Card key={app.id} className="hover:bg-muted/50 transition-colors">
@@ -667,8 +739,123 @@ function LandlordApplicationsContent() {
               </Card>
             ))}
           </div>
+          )}
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1040px] text-left text-sm">
+                <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3">Property</th>
+                    <th className="px-4 py-3">Applicant</th>
+                    <th className="px-4 py-3">Submitted</th>
+                    <th className="px-4 py-3">Rental terms</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {applicationDetails.map((app) => (
+                    <tr key={app.id} className="hover:bg-muted/20">
+                      <td className="max-w-[210px] px-4 py-4">
+                        <Link href={`/property-detail?id=${app.propertyId}`}>
+                          <p className="truncate font-semibold">{app.property?.title || 'Rental Property'}</p>
+                          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{app.property?.area || 'Area not specified'}</p>
+                        </Link>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="font-medium">{app.tenant?.name || app.tenantName || 'Applicant'}</p>
+                        {app.tenant?.tenantInfo?.occupation && <p className="mt-1 text-xs text-muted-foreground">{app.tenant.tenantInfo.occupation}</p>}
+                        {app.verifiedVisitId && <Badge variant="outline" className="mt-2 border-green-500/30 bg-green-500/10 text-green-700"><CheckCircle2 className="mr-1 h-3 w-3" />Verified visitor</Badge>}
+                      </td>
+                      <td className="px-4 py-4 text-muted-foreground">{app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '-'}</td>
+                      <td className="px-4 py-4">
+                        <p className="font-medium">{formatCurrency(app.property?.rent || 0)} / mo</p>
+                        {app.proposedRent && <p className="mt-1 text-xs text-primary">Proposed {formatCurrency(app.proposedRent)}</p>}
+                        {app.moveInDate && <p className="mt-1 text-xs text-muted-foreground">Move-in {new Date(app.moveInDate).toLocaleDateString()}</p>}
+                      </td>
+                      <td className="px-4 py-4"><Badge variant={getStatusBadgeVariant(app.status)}>{app.status?.replace('_', ' ')}</Badge></td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end gap-1.5">
+                          {app.status?.toLowerCase() === 'submitted' && <>
+                            <Button variant="outline" size="sm" onClick={() => handleReview(app.id)}><Eye className="mr-1 h-3.5 w-3.5" />Review</Button>
+                            <Button variant="outline" size="sm" onClick={() => handleShortlist(app.id)}><Star className="mr-1 h-3.5 w-3.5" />Shortlist</Button>
+                          </>}
+                          {app.status?.toLowerCase() === 'under_review' && <Button variant="outline" size="sm" onClick={() => handleShortlist(app.id)}><Star className="mr-1 h-3.5 w-3.5" />Shortlist</Button>}
+                          {app.status?.toLowerCase() === 'shortlisted' && <Button size="sm" onClick={() => handleAccept(app.id)}><Check className="mr-1 h-3.5 w-3.5" />Select</Button>}
+                          {app.status?.toLowerCase() === 'selected' && <Button size="sm" onClick={() => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}><FileSignature className="mr-1 h-3.5 w-3.5" />Lease</Button>}
+                          {app.tenant && <Button variant="outline" size="sm" onClick={() => openTenantProfile(app.id)}><User className="mr-1 h-3.5 w-3.5" />View Profile</Button>}
+                          {app.tenant && <Button variant="ghost" size="icon" onClick={() => openChat(app.tenant!.id, app.propertyId)} aria-label="Message applicant"><MessageSquare className="h-4 w-4" /></Button>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          </>
+        )}
+        {pagination.totalPages > 1 && (
+          <nav className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Application pagination">
+            <p className="text-sm text-muted-foreground">Page {pagination.page} of {pagination.totalPages}</p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || isLoading}><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
+              <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} disabled={page >= pagination.totalPages || isLoading}>Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
+            </div>
+          </nav>
         )}
       </div>
+
+      {/* Applicant Profile Dialog */}
+      <Dialog open={!!selectedTenantApplication} onOpenChange={(open) => { if (!open) setSelectedTenantApplication(null); }}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          {selectedTenantApplication?.tenant && (
+            <>
+              <DialogHeader className="border-b border-border pb-4">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
+                    {selectedTenantApplication.tenant.avatarUrl ? <img src={selectedTenantApplication.tenant.avatarUrl} alt={selectedTenantApplication.tenant.name} className="h-full w-full object-cover" /> : <User className="h-7 w-7 text-muted-foreground" />}
+                  </div>
+                  <div className="min-w-0">
+                    <DialogTitle className="truncate text-xl">{selectedTenantApplication.tenant.name}</DialogTitle>
+                    <DialogDescription className="mt-1">Applicant profile for {selectedTenantApplication.property?.title || 'this property'}</DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+              {profileLoading ? (
+                <div className="space-y-4 py-2"><Skeleton variant="text" className="h-5 w-40" /><div className="grid grid-cols-2 gap-3">{[1, 2, 3, 4].map((item) => <Skeleton key={item} variant="rectangular" className="h-16 rounded-md" />)}</div></div>
+              ) : (
+                <div className="space-y-6 py-2">
+                  <section>
+                    <h3 className="mb-3 text-sm font-semibold">Applicant profile</h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {selectedTenantApplication.tenant.tenantInfo?.occupation && <div className="rounded-md border border-border p-3"><p className="text-xs text-muted-foreground">Occupation</p><p className="mt-1 font-medium">{selectedTenantApplication.tenant.tenantInfo.occupation}</p></div>}
+                      {selectedTenantApplication.tenant.tenantInfo?.householdSize && <div className="rounded-md border border-border p-3"><p className="text-xs text-muted-foreground">Household</p><p className="mt-1 font-medium">{selectedTenantApplication.tenant.tenantInfo.householdSize} person(s)</p></div>}
+                      {selectedTenantApplication.tenant.tenantInfo?.religion && <div className="rounded-md border border-border p-3"><p className="text-xs text-muted-foreground">Religion</p><p className="mt-1 font-medium">{selectedTenantApplication.tenant.tenantInfo.religion}</p></div>}
+                      {selectedTenantApplication.tenant.tenantInfo?.nationality && <div className="rounded-md border border-border p-3"><p className="text-xs text-muted-foreground">Nationality</p><p className="mt-1 font-medium">{selectedTenantApplication.tenant.tenantInfo.nationality}</p></div>}
+                    </div>
+                    {selectedTenantApplication.tenant.tenantInfo?.bio && <p className="mt-3 rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{selectedTenantApplication.tenant.tenantInfo.bio}</p>}
+                  </section>
+                  <section>
+                    <h3 className="mb-3 text-sm font-semibold">Application details</h3>
+                    <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3"><div><p className="text-xs text-muted-foreground">Submitted</p><p className="mt-1 font-medium">{selectedTenantApplication.createdAt ? new Date(selectedTenantApplication.createdAt).toLocaleDateString() : '-'}</p></div><div><p className="text-xs text-muted-foreground">Proposed rent</p><p className="mt-1 font-medium">{selectedTenantApplication.proposedRent ? formatCurrency(selectedTenantApplication.proposedRent) : 'Not specified'}</p></div><div><p className="text-xs text-muted-foreground">Move-in</p><p className="mt-1 font-medium">{selectedTenantApplication.moveInDate ? new Date(selectedTenantApplication.moveInDate).toLocaleDateString() : 'Flexible'}</p></div></div>
+                    {selectedTenantApplication.coverLetter && <p className="mt-3 rounded-md bg-muted/50 p-3 text-sm"><span className="font-medium">Cover note:</span> {selectedTenantApplication.coverLetter}</p>}
+                  </section>
+                  <section><h3 className="mb-3 text-sm font-semibold">Contact</h3><div className="rounded-md border border-border p-3"><UserContactDisplay user={{ email: selectedTenantApplication.tenant.email || '', phone: selectedTenantApplication.tenant.phone, emailVisibility: selectedTenantApplication.tenant.emailVisibility, phoneVisibility: selectedTenantApplication.tenant.phoneVisibility }} showContactButton={['shortlisted', 'selected'].includes(selectedTenantApplication.status?.toLowerCase())} onContactViaPlatform={() => openChat(selectedTenantApplication.tenant!.id, selectedTenantApplication.propertyId)} /></div></section>
+                  <section>
+                    <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Documents</h3><Badge variant="outline">{selectedTenantApplication.tenant.documents?.length || 0} files</Badge></div>
+                    {selectedTenantApplication.tenant.documents?.length ? <div className="grid gap-3 sm:grid-cols-2">{selectedTenantApplication.tenant.documents.map((doc: any) => { const isImage = doc.mimeType?.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(doc.fileName || ''); const isPdf = doc.mimeType === 'application/pdf' || /\.pdf$/i.test(doc.fileName || ''); return <div key={doc.id} className="overflow-hidden rounded-md border border-border">{isImage && <button type="button" className="block h-32 w-full bg-muted" onClick={() => setPreviewDocument(doc)}><img src={doc.fileUrl} alt={doc.fileName} className="h-full w-full object-cover" /></button>}<div className="flex items-center gap-3 p-3"><FileText className="h-5 w-5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{doc.fileName}</p><p className="text-xs text-muted-foreground">{formatFileSize(doc.fileSize)}</p></div>{(isImage || isPdf) && <Button variant="ghost" size="icon" onClick={() => setPreviewDocument(doc)}><Eye className="h-4 w-4" /></Button>}<Button variant="ghost" size="icon" asChild><a href={doc.fileUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button></div></div>; })}</div> : <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No documents uploaded</div>}
+                  </section>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!previewDocument} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}>
+        <DialogContent className="max-h-[90vh] max-w-4xl"><DialogHeader><DialogTitle>{previewDocument?.fileName || 'Document preview'}</DialogTitle></DialogHeader>{previewDocument && (/\.(png|jpe?g|webp)$/i.test(previewDocument.fileName || '') || previewDocument.mimeType?.startsWith('image/')) && <img src={previewDocument.fileUrl} alt={previewDocument.fileName} className="max-h-[70vh] w-full rounded-md object-contain" />}{previewDocument && (previewDocument.mimeType === 'application/pdf' || /\.pdf$/i.test(previewDocument.fileName || '')) && <iframe src={previewDocument.fileUrl} title={previewDocument.fileName} className="h-[70vh] w-full rounded-md border border-border" />}</DialogContent>
+      </Dialog>
 
       {/* Decline Confirmation Dialog */}
       <Dialog open={declineDialogOpen} onOpenChange={setDeclineDialogOpen}>

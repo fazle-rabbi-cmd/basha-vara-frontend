@@ -10,13 +10,14 @@ export const applicationService = {
   },
 
   // Get applications for landlord
-  getApplicationsByLandlord: async (_landlordId: string, propertyId?: string): Promise<any[]> => {
-    return await apiClient.applications.getLandlordApplications(propertyId);
+  getApplicationsByLandlord: async (_landlordId: string, propertyId?: string, query?: { page?: number; pageSize?: number; search?: string; status?: string }) => {
+    return await apiClient.applications.getLandlordApplications({ propertyId, ...query });
   },
 
   // Get applications for property
   getApplicationsByProperty: async (propertyId: string): Promise<RentalApplication[]> => {
-    return await apiClient.applications.getLandlordApplications(propertyId);
+    const result = await apiClient.applications.getLandlordApplications({ propertyId });
+    return result.data;
   },
 
   // Create application
@@ -86,21 +87,25 @@ export const useApplications = (arg1?: string, arg2?: string, arg3?: string) => 
   }
 
   const [applications, setApplications] = React.useState<any[]>([]);
+  const [pagination, setPagination] = React.useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const fetchApplications = React.useCallback(async () => {
+  const fetchApplications = React.useCallback(async (query?: { page?: number; pageSize?: number; search?: string; status?: string }) => {
     if (!userId) return;
     setIsLoading(true);
     setError(null);
     try {
       let data: any[] = [];
       if (userRole === 'landlord') {
-        data = await applicationService.getApplicationsByLandlord(userId, propertyId);
+        const result = await applicationService.getApplicationsByLandlord(userId, propertyId, query);
+        data = result.data;
+        setPagination({ page: result.page, limit: result.pageSize, total: result.total, totalPages: result.totalPages });
       } else {
         data = await applicationService.getApplicationsByTenant(userId);
       }
       setApplications(data);
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch applications');
     } finally {
@@ -142,6 +147,7 @@ export const useApplications = (arg1?: string, arg2?: string, arg3?: string) => 
 
   return {
     applications,
+    pagination,
     isLoading,
     error,
     fetchApplications,

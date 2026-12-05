@@ -195,6 +195,18 @@ export const common = {
     all: 'All',
     loading: 'Loading...',
   },
+  // Pagination
+  pagination: {
+    showing: 'Showing',
+    of: 'of',
+    results: 'results',
+    page: 'Page',
+    perPage: 'page',
+    itemsPerPage: 'Items per page',
+    previousPage: 'Go to previous page',
+    nextPage: 'Go to next page',
+    goToPage: 'Go to page',
+  },
   // Common messages
   messages: {
     loading: 'Loading...',

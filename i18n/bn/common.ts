@@ -195,6 +195,18 @@ export const common = {
     all: 'সব',
     loading: 'লোড হচ্ছে...',
   },
+  // Pagination
+  pagination: {
+    showing: 'দেখানো হচ্ছে',
+    of: 'এর মধ্যে',
+    results: 'টি ফলাফল',
+    page: 'পৃষ্ঠা',
+    perPage: 'পৃষ্ঠা',
+    itemsPerPage: 'প্রতি পৃষ্ঠায় আইটেম',
+    previousPage: 'আগের পৃষ্ঠায় যান',
+    nextPage: 'পরের পৃষ্ঠায় যান',
+    goToPage: 'পৃষ্ঠায় যান',
+  },
   // Common messages
   messages: {
     loading: 'লোড হচ্ছে...',

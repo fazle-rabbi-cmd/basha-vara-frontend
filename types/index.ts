@@ -302,12 +302,18 @@ export interface PropertySearchParams {
   searchQuery?: string;
 }
 
-export interface PaginatedResponse<T> {
-  data: T[];
+export interface PaginationMeta {
   total: number;
   page: number;
   limit: number;
+  pageSize?: number;
   totalPages: number;
+  hasNextPage?: boolean;
+  hasPreviousPage?: boolean;
+}
+
+export interface PaginatedResponse<T> extends PaginationMeta {
+  data: T[];
 }
 
 // Auth-related types for prototype

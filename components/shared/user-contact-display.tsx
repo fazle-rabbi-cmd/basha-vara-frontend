@@ -30,7 +30,27 @@ export function UserContactDisplay({
   const maskPhone = (phone: string) => {
     if (!phone) return phone;
     if (phone.length <= 4) return phone;
-    return phone.replace(/(\+\d{3})\d+(\d{4})$/, '$1****$2');
+
+    // Handle international format (e.g., +8801612345678)
+    if (phone.startsWith('+')) {
+      const match = phone.match(/^(\+\d{1,3})(\d+)(\d{2,4})$/);
+      if (match) {
+        const [, countryCode, middle, last] = match;
+        return `${countryCode}${'*'.repeat(middle.length)}${last}`;
+      }
+    }
+
+    // Handle local format (e.g., 01620015801 - Bangladesh 11-digit numbers)
+    // Show first 3 digits, mask middle, show last 2 digits
+    if (phone.length >= 7) {
+      const visibleStart = 3;
+      const visibleEnd = 2;
+      const maskedLength = phone.length - visibleStart - visibleEnd;
+      return `${phone.slice(0, visibleStart)}${'*'.repeat(maskedLength)}${phone.slice(-visibleEnd)}`;
+    }
+
+    // Fallback for very short numbers
+    return phone.slice(0, 2) + '*'.repeat(phone.length - 4) + phone.slice(-2);
   };
 
   const displayEmail = user.emailVisibility === 'FULL' ? user.email : maskEmail(user.email);

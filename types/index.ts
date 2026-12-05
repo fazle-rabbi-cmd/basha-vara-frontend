@@ -133,6 +133,7 @@ export interface TenantProfile {
   religion?: string;
   nationality?: string;
   bio?: string;
+  shareProfileWithVisitLandlords?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

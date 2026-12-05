@@ -64,8 +64,8 @@ export const useVisits = (arg1?: string, arg2?: string) => {
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const fetchVisits = React.useCallback(async () => {
-    if (!userId) return;
+  const fetchVisits = React.useCallback(async (): Promise<any[]> => {
+    if (!userId) return [];
     setIsLoading(true);
     setError(null);
     try {
@@ -76,8 +76,10 @@ export const useVisits = (arg1?: string, arg2?: string) => {
         data = await visitService.getVisitsByTenant(userId);
       }
       setVisits(data);
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch visits');
+      return [];
     } finally {
       setIsLoading(false);
     }

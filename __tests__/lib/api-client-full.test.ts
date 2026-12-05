@@ -442,6 +442,96 @@ describe('api-client endpoint coverage', () => {
     await apiClient.visits.getLandlordVisits();
     expectCall('/landlord/visits');
 
+    clearCache();
+    (global.fetch as any).mockResolvedValueOnce(mockFetchResponse([{
+      id: 'v1',
+      tenantId: 'tenant-1',
+      requestedDate: '2026-01-01',
+      requestedTime: '10:00',
+      status: 'REQUESTED',
+      tenant: {
+        id: 'tenant-1',
+        fullName: 'Tenant One',
+        email: 'tenant@example.com',
+        phone: '01700000000',
+        tenantProfile: {
+          occupation: 'Teacher',
+          householdSize: 3,
+          hasPets: true,
+          petType: 'CAT',
+          smokingStatus: 'NON_SMOKER',
+          budgetMin: '20000',
+          budgetMax: '35000',
+          religion: 'Private',
+          nationality: 'Private',
+        },
+      },
+    }]));
+    const [landlordVisit] = await apiClient.visits.getLandlordVisits();
+    expect(landlordVisit.tenant.tenantInfo).toMatchObject({
+      occupation: 'Teacher',
+      householdSize: 3,
+      hasPets: true,
+      petType: 'CAT',
+      smokingStatus: 'NON_SMOKER',
+      budgetMin: 20000,
+      budgetMax: 35000,
+      fullProfileShared: false,
+    });
+    expect(landlordVisit.tenant.tenantInfo.religion).toBeUndefined();
+    expect(landlordVisit.tenant.tenantInfo.nationality).toBeUndefined();
+    expect(landlordVisit.tenantEmail).toBeUndefined();
+    expect(landlordVisit.tenantPhone).toBeUndefined();
+
+    clearCache();
+    (global.fetch as any).mockResolvedValueOnce(mockFetchResponse([{
+      id: 'v2',
+      tenantId: 'tenant-2',
+      requestedDate: '2026-01-02',
+      requestedTime: '11:00',
+      status: 'REQUESTED',
+      tenant: {
+        id: 'tenant-2',
+        fullName: 'Tenant Two',
+        tenantProfile: {
+          shareProfileWithVisitLandlords: true,
+          fullProfileShared: true,
+          occupation: 'Teacher',
+          maritalStatus: 'MARRIED',
+          householdSize: 3,
+          hasChildren: true,
+          childrenCount: 1,
+          youngestChildAge: 4,
+          oldestChildAge: 4,
+          hasPets: true,
+          petType: 'CAT',
+          smokingStatus: 'NON_SMOKER',
+          returnTimePreference: '22:30',
+          gender: 'OTHER',
+          religion: 'Private',
+          nationality: 'Private',
+          budgetMin: '20000',
+          budgetMax: '35000',
+          bio: 'Looking for a quiet apartment.',
+          homeDistrict: 'Feni',
+        },
+      },
+    }]));
+    const [fullProfileVisit] = await apiClient.visits.getLandlordVisits();
+    expect(fullProfileVisit.tenant.tenantInfo).toMatchObject({
+      fullProfileShared: true,
+      maritalStatus: 'MARRIED',
+      hasChildren: true,
+      childrenCount: 1,
+      youngestChildAge: 4,
+      oldestChildAge: 4,
+      returnTimePreference: '22:30',
+      gender: 'OTHER',
+      religion: 'Private',
+      nationality: 'Private',
+      homeDistrict: 'Feni',
+    });
+
     await apiClient.visits.updateStatus('v1', 'accepted');
     expectCall('/visits/v1/status', 'PATCH');
 

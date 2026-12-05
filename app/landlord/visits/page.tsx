@@ -19,15 +19,6 @@ import { apiClient } from '@/lib/api-client';
 import { VisitRequest, Property } from '@/types';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 
-interface UserInfo {
-  id: string;
-  name: string;
-  email: string;
-  phone?: string;
-  emailVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
-  phoneVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
-}
-
 interface TenantInfo {
   id: string;
   name: string;
@@ -39,15 +30,27 @@ interface TenantInfo {
   tenantInfo?: {
     occupation?: string;
     householdSize?: number;
+    hasPets?: boolean;
+    petType?: string;
+    smokingStatus?: string;
+    budgetMin?: number;
+    budgetMax?: number;
     bio?: string;
-    budgetMin?: string;
-    budgetMax?: string;
+    fullProfileShared?: boolean;
+    maritalStatus?: string;
+    hasChildren?: boolean;
+    childrenCount?: number;
+    youngestChildAge?: number;
+    oldestChildAge?: number;
+    returnTimePreference?: string;
+    gender?: string;
     religion?: string;
     nationality?: string;
+    homeDistrict?: string;
   };
 }
 import { useEffect, useState, useRef, Suspense } from 'react';
-import { formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { LandlordRoute } from '@/features/auth/protected-route';
 import { useSearchParams } from 'next/navigation';
@@ -56,7 +59,7 @@ function LandlordVisitsContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const propertyIdFilter = searchParams.get('propertyId');
-  const { visits, fetchVisits, acceptVisit, declineVisit } = useVisits(user?.id || '', 'landlord');
+  const { fetchVisits, acceptVisit, declineVisit } = useVisits(user?.id || '', 'landlord');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
   const [visitDetails, setVisitDetails] = useState<Array<VisitRequest & { property?: Property; tenant?: TenantInfo }>>([]);
@@ -75,47 +78,54 @@ function LandlordVisitsContent() {
 
   const loadVisits = async () => {
     setIsLoading(true);
-    await fetchVisits();
+    try {
+      const currentVisits = await fetchVisits();
 
-    if (propertyIdFilter) {
-      try {
-        const property = await apiClient.properties.getById(propertyIdFilter);
-        setFilterPropertyTitle(property.title);
-      } catch {
+      if (propertyIdFilter) {
+        try {
+          const property = await apiClient.properties.getById(propertyIdFilter);
+          setFilterPropertyTitle(property.title);
+        } catch {
+          setFilterPropertyTitle(null);
+        }
+      } else {
         setFilterPropertyTitle(null);
       }
-    } else {
-      setFilterPropertyTitle(null);
-    }
 
-    // Fetch property and tenant details for each visit
-    const details = await Promise.all(
-      visits.map(async (v) => {
-        try {
-          const [property, userProfile, documents] = await Promise.all([
-            apiClient.properties.getById(v.propertyId),
-            apiClient.users.getPublicProfile(v.tenantId),
-            apiClient.userDocuments.getUserDocuments(v.tenantId).catch(() => []),
-          ]);
-          const tenant: TenantInfo = {
-            id: userProfile.id,
-            name: userProfile.fullName,
-            email: userProfile.email,
-            phone: userProfile.phone,
-            emailVisibility: userProfile.emailVisibility,
-            phoneVisibility: userProfile.phoneVisibility,
-            documents,
-            tenantInfo: userProfile.tenantInfo,
-          };
-          return { ...v, property, tenant };
-        } catch {
-          return { ...v, property: undefined, tenant: undefined };
-        }
-      })
-    );
-    const filteredDetails = details.filter(v => v.property);
-    setVisitDetails(propertyIdFilter ? filteredDetails.filter(v => v.propertyId === propertyIdFilter) : filteredDetails);
-    setIsLoading(false);
+      const details = await Promise.all(
+        currentVisits.map(async (visit) => {
+          try {
+            const [property, tenantContact, documents] = await Promise.all([
+              apiClient.properties.getById(visit.propertyId),
+              apiClient.users.getById(visit.tenantId).catch(() => null),
+              apiClient.userDocuments.getUserDocuments(visit.tenantId).catch(() => []),
+            ]);
+            const tenant: TenantInfo = {
+              id: visit.tenant?.id || visit.tenantId,
+              name: visit.tenant?.name || tenantContact?.name || 'Prospective Tenant',
+              email: tenantContact?.email,
+              phone: tenantContact?.phone,
+              emailVisibility: tenantContact?.emailVisibility,
+              phoneVisibility: tenantContact?.phoneVisibility,
+              documents,
+              tenantInfo: visit.tenant?.tenantInfo,
+            };
+            return { ...visit, property, tenant };
+          } catch {
+            return { ...visit, property: undefined, tenant: undefined };
+          }
+        }),
+      );
+
+      const filteredDetails = details.filter((visit) => visit.property);
+      setVisitDetails(
+        propertyIdFilter
+          ? filteredDetails.filter((visit) => visit.propertyId === propertyIdFilter)
+          : filteredDetails,
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -131,44 +141,12 @@ function LandlordVisitsContent() {
     }
   }, [propertyIdFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Update visitDetails when visits change (after initial load)
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      Promise.all(
-        visits.map(async (v) => {
-          try {
-            const [property, user, documents] = await Promise.all([
-              apiClient.properties.getById(v.propertyId),
-              apiClient.users.getById(v.tenantId) as Promise<UserInfo>,
-              apiClient.userDocuments.getUserDocuments(v.tenantId).catch(() => []),
-            ]);
-            const tenant: TenantInfo = {
-              id: user.id,
-              name: user.name,
-              email: user.email,
-              phone: user.phone,
-              emailVisibility: user.emailVisibility,
-              phoneVisibility: user.phoneVisibility,
-              documents,
-            };
-            return { ...v, property, tenant };
-          } catch {
-            return { ...v, property: undefined, tenant: undefined };
-          }
-        })
-      ).then((details) => {
-        const filteredDetails = details.filter(v => v.property);
-        setVisitDetails(propertyIdFilter ? filteredDetails.filter(v => v.propertyId === propertyIdFilter) : filteredDetails);
-      });
-    }
-  }, [visits, propertyIdFilter]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const handleAcceptVisit = async (visitId: string) => {
     setIsProcessing(true);
     try {
       await acceptVisit(visitId);
       showToast('success', 'Visit request accepted');
-      await fetchVisits();
+      await loadVisits();
     } catch (error) {
       showToast('error', 'Failed to accept visit request');
     } finally {
@@ -188,7 +166,7 @@ function LandlordVisitsContent() {
     try {
       await declineVisit(visitToDecline);
       showToast('success', 'Visit request declined');
-      await fetchVisits();
+      await loadVisits();
     } catch (error) {
       showToast('error', 'Failed to decline visit request');
     } finally {
@@ -382,14 +360,26 @@ function LandlordVisitsContent() {
                                     <span className="font-medium text-foreground">Household:</span> {visit.tenant.tenantInfo.householdSize} person(s)
                                   </div>
                                 )}
-                                {visit.tenant.tenantInfo?.religion && (
+                                {typeof visit.tenant.tenantInfo?.hasPets === 'boolean' && (
                                   <div className="text-muted-foreground">
-                                    <span className="font-medium text-foreground">Religion:</span> {visit.tenant.tenantInfo.religion}
+                                    <span className="font-medium text-foreground">Pets:</span>{' '}
+                                    {visit.tenant.tenantInfo.hasPets
+                                      ? `Yes${visit.tenant.tenantInfo.petType ? ` (${visit.tenant.tenantInfo.petType.toLowerCase()})` : ''}`
+                                      : 'No'}
                                   </div>
                                 )}
-                                {visit.tenant.tenantInfo?.nationality && (
+                                {visit.tenant.tenantInfo?.smokingStatus && (
                                   <div className="text-muted-foreground">
-                                    <span className="font-medium text-foreground">Nationality:</span> {visit.tenant.tenantInfo.nationality}
+                                    <span className="font-medium text-foreground">Smoking:</span>{' '}
+                                    {visit.tenant.tenantInfo.smokingStatus.replaceAll('_', ' ').toLowerCase()}
+                                  </div>
+                                )}
+                                {(visit.tenant.tenantInfo?.budgetMin !== undefined || visit.tenant.tenantInfo?.budgetMax !== undefined) && (
+                                  <div className="text-muted-foreground">
+                                    <span className="font-medium text-foreground">Monthly budget:</span>{' '}
+                                    {visit.tenant.tenantInfo.budgetMin !== undefined ? formatCurrency(visit.tenant.tenantInfo.budgetMin) : 'No minimum'}
+                                    {' - '}
+                                    {visit.tenant.tenantInfo.budgetMax !== undefined ? formatCurrency(visit.tenant.tenantInfo.budgetMax) : 'No maximum'}
                                   </div>
                                 )}
                                 {visit.tenant.tenantInfo?.bio && (
@@ -397,6 +387,61 @@ function LandlordVisitsContent() {
                                     <span className="font-medium text-foreground">Bio:</span> {visit.tenant.tenantInfo.bio}
                                   </div>
                                 )}
+                                {visit.tenant.tenantInfo && !visit.tenant.tenantInfo.fullProfileShared && (
+                                  <div className="text-xs text-muted-foreground md:col-span-2">
+                                    Additional profile details remain private unless the tenant opts in.
+                                  </div>
+                                )}
+                                {visit.tenant.tenantInfo?.fullProfileShared && (
+                                  <section className="md:col-span-2 mt-2 border-t border-border pt-3" aria-label="Additional tenant profile details">
+                                    <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Additional details shared by tenant</h4>
+                                    <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                                      {visit.tenant.tenantInfo.maritalStatus && (
+                                        <div><span className="font-medium text-foreground">Marital status:</span> {visit.tenant.tenantInfo.maritalStatus.toLowerCase()}</div>
+                                      )}
+                                      {typeof visit.tenant.tenantInfo.hasChildren === 'boolean' && (
+                                        <div><span className="font-medium text-foreground">Children:</span> {visit.tenant.tenantInfo.hasChildren ? 'Yes' : 'No'}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.childrenCount !== undefined && (
+                                        <div><span className="font-medium text-foreground">Number of children:</span> {visit.tenant.tenantInfo.childrenCount}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.youngestChildAge !== undefined && (
+                                        <div><span className="font-medium text-foreground">Youngest child age:</span> {visit.tenant.tenantInfo.youngestChildAge}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.oldestChildAge !== undefined && (
+                                        <div><span className="font-medium text-foreground">Oldest child age:</span> {visit.tenant.tenantInfo.oldestChildAge}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.returnTimePreference && (
+                                        <div><span className="font-medium text-foreground">Typical return time:</span> {visit.tenant.tenantInfo.returnTimePreference}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.gender && (
+                                        <div><span className="font-medium text-foreground">Gender:</span> {visit.tenant.tenantInfo.gender.toLowerCase()}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.religion && (
+                                        <div><span className="font-medium text-foreground">Religion:</span> {visit.tenant.tenantInfo.religion}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.nationality && (
+                                        <div><span className="font-medium text-foreground">Nationality:</span> {visit.tenant.tenantInfo.nationality}</div>
+                                      )}
+                                      {visit.tenant.tenantInfo.homeDistrict && (
+                                        <div><span className="font-medium text-foreground">Home district:</span> {visit.tenant.tenantInfo.homeDistrict}</div>
+                                      )}
+                                    </div>
+                                  </section>
+                                )}
+                                {(!visit.tenant.tenantInfo || (
+                                  !visit.tenant.tenantInfo.occupation &&
+                                  !visit.tenant.tenantInfo.householdSize &&
+                                  visit.tenant.tenantInfo.hasPets === undefined &&
+                                  !visit.tenant.tenantInfo.smokingStatus &&
+                                  visit.tenant.tenantInfo.budgetMin === undefined &&
+                                  visit.tenant.tenantInfo.budgetMax === undefined &&
+                                  !visit.tenant.tenantInfo.bio
+                                )) && (
+                                    <div className="text-sm text-muted-foreground md:col-span-2">
+                                      No rental profile details have been shared yet.
+                                    </div>
+                                  )}
                               </div>
                               <div className="mt-2">
                                 <UserContactDisplay

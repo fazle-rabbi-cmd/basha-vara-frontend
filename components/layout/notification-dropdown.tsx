@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Notification } from '@/types';
 
 export function NotificationDropdown() {
-  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading } = useNotifications();
+  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading, setNotifications, setUnreadCount } = useNotifications();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -46,25 +46,18 @@ export function NotificationDropdown() {
     console.log('Notification clicked:', notification.id, notification.isRead);
     setIsOpen(false);
 
-    // Mark as read before navigation
+    // Optimistic UI update: immediately update local state
     if (!notification.isRead) {
-      try {
-        console.log('Marking notification as read:', notification.id);
-        await markAsRead(notification.id);
-        console.log('Notification marked as read, fetching notifications');
-        // Refresh notifications list and unread count from server
-        await fetchNotifications();
-        console.log('Notifications refreshed');
-      } catch (error) {
-        console.error('Failed to mark notification as read:', error);
-      }
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
     }
 
-    // Determine user role for navigation
+    // Navigate immediately (don't wait for API)
     const isLandlord = user?.roles?.includes('landlord');
     const isTenant = user?.roles?.includes('tenant');
 
-    // Navigate based on notification type - check applicationId first
     if (notification.data?.applicationId) {
       const path = isLandlord ? '/landlord/applications' : isTenant ? '/tenant/applications' : '/applications';
       router.push(path);
@@ -73,6 +66,20 @@ export function NotificationDropdown() {
       router.push(path);
     } else if (notification.data?.propertyId) {
       router.push(`/property-detail?id=${notification.data.propertyId}`);
+    }
+
+    // Mark as read in background (with rollback on error)
+    if (!notification.isRead) {
+      try {
+        await markAsRead(notification.id, true); // Skip server fetch since we did optimistic update
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error);
+        // Rollback optimistic update on error
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notification.id ? { ...n, isRead: false } : n))
+        );
+        setUnreadCount((prev) => prev + 1);
+      }
     }
   };
 

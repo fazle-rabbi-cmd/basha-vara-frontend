@@ -158,9 +158,10 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
       );
       setVerifiedVisitId(verifiedVisit?.id || null);
 
-      // Check for pending visit request
+      // Check for pending visit request (API client normalizes status)
+      const activeStatuses = ['pending', 'accepted', 'reschedule_proposed'];
       const pendingVisit = visits.find(
-        (v) => v.propertyId === propertyId && v.status?.toLowerCase() === 'pending'
+        (v) => v.propertyId === propertyId && activeStatuses.includes(v.status?.toLowerCase())
       );
       console.log('Pending visit for this property:', pendingVisit);
       console.log('Pending visit found:', !!pendingVisit);

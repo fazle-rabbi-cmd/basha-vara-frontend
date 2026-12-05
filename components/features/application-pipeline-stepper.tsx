@@ -22,6 +22,24 @@ export function ApplicationPipelineStepper({ status, className }: ApplicationPip
   const isRejected = normStatus === 'rejected' || normStatus === 'declined';
   const isWithdrawn = normStatus === 'cancelled' || normStatus === 'withdrawn';
 
+  if (normStatus === 'waitlisted') {
+    return (
+      <div className={cn('flex items-center gap-2 p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg text-xs text-amber-800 dark:text-amber-200', className)}>
+        <Clock className="h-4 w-4 shrink-0" />
+        <span className="font-medium">Application waitlisted</span>
+      </div>
+    );
+  }
+
+  if (normStatus === 'expired') {
+    return (
+      <div className={cn('flex items-center gap-2 p-2.5 bg-muted border border-border rounded-lg text-xs text-muted-foreground', className)}>
+        <Clock className="h-4 w-4 shrink-0" />
+        <span className="font-medium">Selection payment deadline expired</span>
+      </div>
+    );
+  }
+
   if (isRejected || isWithdrawn) {
     return (
       <div className={cn('flex items-center gap-2 p-2.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-lg text-xs text-red-700 dark:text-red-300', className)}>
@@ -45,6 +63,7 @@ export function ApplicationPipelineStepper({ status, className }: ApplicationPip
       case 'selected':
       case 'accepted':
         return 3;
+      case 'escrow_pending':
       case 'rented':
       case 'completed':
         return 4;

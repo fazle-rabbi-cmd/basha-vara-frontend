@@ -28,7 +28,7 @@ export default function ContactPrivacySettingsPage() {
       const fetchSettings = async () => {
         setIsLoading(true);
         try {
-          const profile = await apiClient.users.getById(user.id);
+          const profile = await apiClient.users.getMyProfile();
           if (profile.emailVisibility) setEmailVisibility(profile.emailVisibility);
           if (profile.phoneVisibility) setPhoneVisibility(profile.phoneVisibility);
           if (profile.revealContactAfterMilestone) setRevealAfter(profile.revealContactAfterMilestone);

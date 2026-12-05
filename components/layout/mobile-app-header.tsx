@@ -3,12 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, Building2, Bell, Sun, Moon, WifiOff, Languages } from 'lucide-react';
+import { ChevronLeft, Building2, Bell, MessageSquare, Sun, Moon, WifiOff, Languages } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { useNotifications } from '@/features/notifications/notification-service';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
 import { usePlatform } from '@/lib/platform/platform-context';
+import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 
 export function MobileAppHeader() {
   const pathname = usePathname();
@@ -18,6 +19,7 @@ export function MobileAppHeader() {
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale } = useLocale();
   const { triggerHaptic, isOnline } = usePlatform();
+  const { openInbox } = useChatWidget();
 
   // Root pages that don't need a back button
   const isRootTab = pathname === '/' || pathname === '/properties';
@@ -83,22 +85,35 @@ export function MobileAppHeader() {
             </div>
           )}
 
-          {/* Right: Notifications */}
+          {/* Right: Messages and notifications */}
           <div className="flex items-center justify-end gap-1 min-w-[70px]">
             {isAuthenticated && (
-              <Link
-                href={user?.role === 'landlord' ? '/landlord/dashboard' : '/tenant/dashboard'}
-                onClick={() => triggerHaptic()}
-                className="relative p-2 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
-                aria-label="Notifications"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-pulse">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic();
+                    openInbox();
+                  }}
+                  className="relative p-2 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
+                  aria-label="Messages"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </button>
+                <Link
+                  href="/notifications"
+                  onClick={() => triggerHaptic()}
+                  className="relative p-2 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
+                  aria-label="Notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-pulse">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </Link>
+              </>
             )}
           </div>
         </div>

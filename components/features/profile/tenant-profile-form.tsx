@@ -32,10 +32,11 @@ type TenantProfileFormState = {
   gender: string;
   religion: string;
   nationality: string;
+  homeDistrict: string;
   bio: string;
 };
 
-const mapTenantProfile = (profile?: Partial<TenantProfile> | null): TenantProfileFormState => ({
+const mapTenantProfile = (profile?: Partial<TenantProfile> | null, user?: any): TenantProfileFormState => ({
   occupation: profile?.occupation || '',
   maritalStatus: profile?.maritalStatus || '',
   householdSize: profile?.householdSize?.toString() || '',
@@ -50,6 +51,7 @@ const mapTenantProfile = (profile?: Partial<TenantProfile> | null): TenantProfil
   gender: profile?.gender || '',
   religion: profile?.religion || '',
   nationality: profile?.nationality || '',
+  homeDistrict: user?.homeDistrict || '',
   bio: profile?.bio || '',
 });
 
@@ -61,8 +63,8 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
   const [tenantProfile, setTenantProfile] = useState<TenantProfileFormState>(() => mapTenantProfile());
 
   useEffect(() => {
-    setTenantProfile(mapTenantProfile(user?.tenantProfile));
-  }, [user?.tenantProfile, userVersion]);
+    setTenantProfile(mapTenantProfile(user?.tenantProfile, user));
+  }, [user?.tenantProfile, user, userVersion]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +86,7 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
         gender: tenantProfile.gender || undefined,
         religion: tenantProfile.religion || undefined,
         nationality: tenantProfile.nationality || undefined,
+        homeDistrict: tenantProfile.homeDistrict || undefined,
         bio: tenantProfile.bio || undefined,
       });
 
@@ -152,6 +155,16 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
                 placeholder="e.g., Bangladeshi"
                 value={tenantProfile.nationality}
                 onChange={(e) => setTenantProfile(prev => ({ ...prev, nationality: e.target.value }))}
+              />
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="homeDistrict">Home District</Label>
+              <Input
+                id="homeDistrict"
+                placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                value={tenantProfile.homeDistrict}
+                onChange={(e) => setTenantProfile(prev => ({ ...prev, homeDistrict: e.target.value }))}
               />
             </div>
           </div>

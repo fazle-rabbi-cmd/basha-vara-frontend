@@ -8,6 +8,7 @@ import {
   Menu,
   X,
   Bell,
+  MessageSquare,
   Sun,
   Moon,
   WifiOff,
@@ -36,6 +37,7 @@ import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { Button } from '@/components/ui/button';
+import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 
 export function WebMobileHeader() {
   const pathname = usePathname();
@@ -44,6 +46,7 @@ export function WebMobileHeader() {
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale } = useLocale();
   const { isOnline } = usePlatform();
+  const { openInbox } = useChatWidget();
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
 
@@ -102,18 +105,28 @@ export function WebMobileHeader() {
           {/* Right: Quick Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
             {isAuthenticated && (
-              <Link
-                href={dashboardHref}
-                className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-                aria-label="Notifications"
-              >
-                <Bell className="h-5 w-5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-pulse">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={openInbox}
+                  className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                  aria-label="Messages"
+                >
+                  <MessageSquare className="h-5 w-5" />
+                </button>
+                <Link
+                  href="/notifications"
+                  className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                  aria-label="Notifications"
+                >
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-pulse">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </Link>
+              </>
             )}
 
             {/* Mobile Hamburger / Close Button */}

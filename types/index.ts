@@ -56,7 +56,7 @@ export type ListingStatus = 'available' | 'rented' | 'paused' | 'archived' | 'pe
 
 export type ApplicationStatus = 'submitted' | 'under_review' | 'shortlisted' | 'rejected' | 'withdrawn' | 'selected';
 
-export type VisitStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
+export type VisitStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed' | 'requested' | 'confirmed' | 'reschedule_proposed';
 
 export type VisitType = 'IN_PERSON' | 'VIDEO_CALL';
 
@@ -279,7 +279,9 @@ export interface Notification {
 
 export interface PropertySearchFilters {
   area?: string;
+  areas?: string[];
   city?: string;
+  district?: string;
   minRent?: number;
   maxRent?: number;
   bedrooms?: number;

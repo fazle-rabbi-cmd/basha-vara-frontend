@@ -24,7 +24,8 @@ export function VisitRequestDialog({ open, onOpenChange, propertyId, propertyTit
   const [requestedTime, setRequestedTime] = useState('');
   const [message, setMessage] = useState('');
   const [visitType, setVisitType] = useState<'IN_PERSON' | 'VIDEO_CALL'>('IN_PERSON');
-  const [guestCount, setGuestCount] = useState(1);
+  const [guestCount, setGuestCount] = useState('1');
+  const [guestCountError, setGuestCountError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,6 +34,14 @@ export function VisitRequestDialog({ open, onOpenChange, propertyId, propertyTit
     if (!requestedDate || !requestedTime) {
       showToast('error', 'Please select a date and time for your visit');
       return;
+    }
+
+    if (visitType === 'IN_PERSON') {
+      const guestNum = Number(guestCount);
+      if (!Number.isInteger(guestNum) || guestNum < 1 || guestNum > 10) {
+        setGuestCountError('Number of guests must be between 1 and 10');
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -88,7 +97,8 @@ export function VisitRequestDialog({ open, onOpenChange, propertyId, propertyTit
       setRequestedTime('');
       setMessage('');
       setVisitType('IN_PERSON');
-      setGuestCount(1);
+      setGuestCount('1');
+      setGuestCountError('');
       console.log('Calling onSuccess callback...');
       await onSuccess?.();
       console.log('onSuccess callback completed');
@@ -180,9 +190,31 @@ export function VisitRequestDialog({ open, onOpenChange, propertyId, propertyTit
                 min="1"
                 max="10"
                 value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(1, parseInt(e.target.value) || 1))}
+                error={!!guestCountError}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGuestCount(value);
+                  const num = Number(value);
+                  if (value && (!Number.isInteger(num) || num < 1 || num > 10)) {
+                    setGuestCountError('Number of guests must be between 1 and 10');
+                  } else {
+                    setGuestCountError('');
+                  }
+                }}
+                onBlur={() => {
+                  const value = Number(guestCount);
+                  if (Number.isFinite(value) && value >= 1 && value <= 10) {
+                    setGuestCount(String(value));
+                    setGuestCountError('');
+                  } else {
+                    setGuestCountError('Number of guests must be between 1 and 10');
+                  }
+                }}
                 required
               />
+              {guestCountError && (
+                <p className="text-sm text-error">{guestCountError}</p>
+              )}
             </div>
           )}
 
@@ -208,7 +240,7 @@ export function VisitRequestDialog({ open, onOpenChange, propertyId, propertyTit
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting || !!guestCountError}>
               {isSubmitting ? 'Submitting...' : 'Submit Request'}
             </Button>
           </DialogFooter>

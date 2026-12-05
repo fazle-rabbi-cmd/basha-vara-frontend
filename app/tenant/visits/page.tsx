@@ -64,10 +64,10 @@ export default function TenantVisitsPage() {
           // Try to get landlord info
           let landlord = null;
           try {
-            const landlordUser = await apiClient.users.getById(property.landlordId);
+            const landlordUser = await apiClient.users.getPublicProfile(property.landlordId);
             landlord = {
               id: landlordUser.id,
-              fullName: landlordUser.name,
+              fullName: landlordUser.fullName,
             };
           } catch {
             landlord = null;
@@ -99,10 +99,10 @@ export default function TenantVisitsPage() {
             // Try to get landlord info
             let landlord = null;
             try {
-              const landlordUser = await apiClient.users.getById(property.landlordId);
+              const landlordUser = await apiClient.users.getPublicProfile(property.landlordId);
               landlord = {
                 id: landlordUser.id,
-                fullName: landlordUser.name,
+                fullName: landlordUser.fullName,
               };
             } catch {
               landlord = null;

@@ -4,6 +4,7 @@ import {
   UserRole,
   ListingStatus,
   VisitRequest,
+  VisitStatus,
   RentalApplication,
   Amenity,
   PropertySearchParams,
@@ -427,6 +428,10 @@ export const apiClient = {
 
   // Users & Profiles
   users: {
+    getMyProfile: async (): Promise<User> => {
+      const data = await fetchJson<any>('/users/me');
+      return normalizeUser(data);
+    },
     getPublicProfile: async (id: string): Promise<any> => {
       return fetchJson<any>(`/users/public/${id}`);
     },
@@ -475,6 +480,54 @@ export const apiClient = {
       }>('/users/me/profile-completion');
       return res || { percentage: 0, completed: [], missing: [] };
     },
+    getLocationPreference: async (): Promise<{
+      city: string;
+      district: string;
+      preferredAreas: string;
+      locationEnabled: boolean;
+    }> => {
+      const res = await fetchJson<{
+        city: string | null;
+        district: string | null;
+        preferredAreas: string | null;
+        locationEnabled: boolean;
+      }>('/users/me/location-preference');
+      return {
+        city: res?.city || '',
+        district: res?.district || '',
+        preferredAreas: res?.preferredAreas || '',
+        locationEnabled: res?.locationEnabled ?? true,
+      };
+    },
+    updateLocationPreference: async (dto: {
+      city?: string;
+      district?: string;
+      preferredAreas?: string;
+      locationEnabled?: boolean;
+    }) => {
+      return fetchJson<any>('/users/me/location-preference', {
+        method: 'PATCH',
+        body: JSON.stringify(dto),
+      });
+    },
+    getLocationSuggestions: async (params: {
+      level: 'district' | 'city' | 'area';
+      query: string;
+      district?: string;
+      city?: string;
+    }): Promise<Array<{ value: string; context?: string }>> => {
+      const queryParams = new URLSearchParams({
+        level: params.level,
+        query: params.query,
+      });
+      if (params.district) queryParams.append('district', params.district);
+      if (params.city) queryParams.append('city', params.city);
+      
+      const res = await fetchJson<Array<{ value: string; context?: string }>>(
+        `/properties/location-suggestions?${queryParams.toString()}`
+      );
+      return res || [];
+    },
   },
 
   // Messages
@@ -514,6 +567,33 @@ export const apiClient = {
 
   // Properties Catalog & Management
   properties: {
+    getQuickFilterFacets: async (): Promise<{
+      propertyTypes: Array<{ value: string; count: number }>;
+      areas: Array<{ value: string; count: number }>;
+    }> => {
+      return (await fetchJson<{
+        propertyTypes: Array<{ value: string; count: number }>;
+        areas: Array<{ value: string; count: number }>;
+      }>('/properties/quick-filter-facets')) || { propertyTypes: [], areas: [] };
+    },
+
+    getLocationSuggestions: async (params: {
+      level: 'district' | 'city' | 'area';
+      query: string;
+      district?: string;
+      city?: string;
+    }): Promise<{ value: string; context: string }[]> => {
+      const query = new URLSearchParams({ level: params.level, query: params.query });
+      if (params.district) query.append('district', params.district);
+      if (params.city) query.append('city', params.city);
+      return (await fetchJson<{ value: string; context: string }[]>(
+        `/properties/location-suggestions?${query.toString()}`,
+        {},
+        0,
+        0,
+      )) || [];
+    },
+
     getAll: async (params?: PropertySearchParams): Promise<PaginatedResponse<Property>> => {
       const query = new URLSearchParams();
 
@@ -524,9 +604,11 @@ export const apiClient = {
       if (params?.sortOrder) query.append('sortOrder', params.sortOrder);
 
       if (params?.filters) {
-        const { area, city, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
+        const { area, areas, city, district, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
         if (area) query.append('area', area);
+        if (areas?.length) query.append('areas', areas.join(','));
         if (city) query.append('city', city);
+        if (district) query.append('district', district);
         if (minRent !== undefined) query.append('minRent', minRent.toString());
         if (maxRent !== undefined) query.append('maxRent', maxRent.toString());
         if (bedrooms !== undefined) query.append('bedrooms', bedrooms.toString());
@@ -560,9 +642,11 @@ export const apiClient = {
       if (params?.sortOrder) query.append('sortOrder', params.sortOrder);
 
       if (params?.filters) {
-        const { area, city, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
+        const { area, areas, city, district, minRent, maxRent, bedrooms, bathrooms, availableBy, amenities, propertyType, status } = params.filters;
         if (area) query.append('area', area);
+        if (areas?.length) query.append('areas', areas.join(','));
         if (city) query.append('city', city);
+        if (district) query.append('district', district);
         if (minRent !== undefined) query.append('minRent', minRent.toString());
         if (maxRent !== undefined) query.append('maxRent', maxRent.toString());
         if (bedrooms !== undefined) query.append('bedrooms', bedrooms.toString());
@@ -787,29 +871,37 @@ export const apiClient = {
 
     getMyVisits: async (): Promise<VisitRequest[]> => {
       const res = await fetchJson<any[]>('/me/visits');
-      return (res || []).map((v) => ({
-        id: v.id,
-        propertyId: v.propertyId,
-        tenantId: v.tenantId,
-        landlordId: v.property?.landlord?.id || '',
-        requestedDate: new Date(v.requestedDate),
-        requestedTime: v.requestedTime,
-        status: v.status?.toLowerCase() || 'pending',
-        visitType: v.visitType,
-        message: v.message,
-        guestCount: v.guestCount,
-        contactPhone: v.contactPhone,
-        notes: v.message,
-        tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
-        tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
-        tenantOtp: v.tenantOtp || undefined,
-        landlordOtp: v.landlordOtp || undefined,
-        landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
-        tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
-        visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
-        createdAt: new Date(v.createdAt),
-        updatedAt: new Date(v.updatedAt),
-      }));
+      return (res || []).map((v) => {
+        // Normalize backend status to frontend status
+        let normalizedStatus = v.status?.toLowerCase() || 'pending';
+        if (normalizedStatus === 'requested') normalizedStatus = 'pending';
+        if (normalizedStatus === 'confirmed') normalizedStatus = 'accepted';
+        if (normalizedStatus === 'reschedule_proposed') normalizedStatus = 'pending';
+
+        return {
+          id: v.id,
+          propertyId: v.propertyId,
+          tenantId: v.tenantId,
+          landlordId: v.property?.landlord?.id || '',
+          requestedDate: new Date(v.requestedDate),
+          requestedTime: v.requestedTime,
+          status: normalizedStatus as VisitStatus,
+          visitType: v.visitType,
+          message: v.message,
+          guestCount: v.guestCount,
+          contactPhone: v.contactPhone,
+          notes: v.message,
+          tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
+          tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
+          tenantOtp: v.tenantOtp || undefined,
+          landlordOtp: v.landlordOtp || undefined,
+          landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
+          tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
+          visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
+          createdAt: new Date(v.createdAt),
+          updatedAt: new Date(v.updatedAt),
+        };
+      });
     },
 
     getLandlordVisits: async (): Promise<any[]> => {

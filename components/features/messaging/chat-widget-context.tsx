@@ -4,6 +4,7 @@ import { createContext, useContext, ReactNode } from 'react';
 
 interface ChatWidgetContextType {
   openChat: (userId: string, propertyId?: string) => void;
+  openInbox: () => void;
 }
 
 const ChatWidgetContext = createContext<ChatWidgetContextType | undefined>(undefined);
@@ -15,8 +16,12 @@ export function ChatWidgetProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(event);
   };
 
+  const openInbox = () => {
+    window.dispatchEvent(new CustomEvent('openChatWidget', { detail: {} }));
+  };
+
   return (
-    <ChatWidgetContext.Provider value={{ openChat }}>
+    <ChatWidgetContext.Provider value={{ openChat, openInbox }}>
       {children}
     </ChatWidgetContext.Provider>
   );

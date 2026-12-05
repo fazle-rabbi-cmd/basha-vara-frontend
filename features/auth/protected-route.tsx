@@ -55,12 +55,14 @@ export function ProtectedRoute({
     }
   }, [user, isLoading, rolesKey, router]);
 
+  // Always show loading state while auth is loading
   if (isLoading) {
     return fallback || <div className="flex items-center justify-center min-h-screen">Loading...</div>;
   }
 
+  // Only redirect if not authenticated after loading is complete
   if (!isAuthenticated) {
-    return fallback || null;
+    return null;
   }
 
   const userRoles: UserRole[] = (user?.roles as UserRole[]) || (user?.role ? [user.role] : []);

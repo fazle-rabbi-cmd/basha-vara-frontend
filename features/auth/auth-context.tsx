@@ -43,10 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               permissions: liveUser.permissions || [],
             });
           }
-        } catch {
+        } catch (error) {
           // Token expired or invalid
+          console.error('Failed to restore session:', error);
           if (isMounted) {
             localStorage.removeItem('basha_vara_token');
+            setUser(null);
           }
         }
       }

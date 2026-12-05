@@ -567,6 +567,16 @@ export const apiClient = {
 
   // Properties Catalog & Management
   properties: {
+    getQuickFilterFacets: async (): Promise<{
+      propertyTypes: Array<{ value: string; count: number }>;
+      areas: Array<{ value: string; count: number }>;
+    }> => {
+      return (await fetchJson<{
+        propertyTypes: Array<{ value: string; count: number }>;
+        areas: Array<{ value: string; count: number }>;
+      }>('/properties/quick-filter-facets')) || { propertyTypes: [], areas: [] };
+    },
+
     getLocationSuggestions: async (params: {
       level: 'district' | 'city' | 'area';
       query: string;

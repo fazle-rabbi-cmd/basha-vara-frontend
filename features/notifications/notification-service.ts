@@ -55,9 +55,15 @@ export const useNotifications = () => {
     }
   }, []);
 
-  const markAsRead = async (notificationId: string) => {
+  const markAsRead = async (notificationId: string, skipServerFetch = false) => {
     try {
       await notificationService.markAsRead(notificationId);
+      
+      if (skipServerFetch) {
+        // Skip server fetch for optimistic updates
+        return;
+      }
+      
       // Refresh notifications list from server to ensure accuracy
       const data = await notificationService.getNotifications(false);
       setNotifications(data);
@@ -115,5 +121,7 @@ export const useNotifications = () => {
     markAsRead,
     markAllAsRead,
     deleteNotification,
+    setNotifications,
+    setUnreadCount,
   };
 };

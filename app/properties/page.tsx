@@ -68,6 +68,11 @@ function PropertiesPageContent() {
   } | null>(null);
   const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [amenitiesLoading, setAmenitiesLoading] = useState(true);
+  const [quickFilterFacets, setQuickFilterFacets] = useState<{
+    propertyTypes: Array<{ value: string; count: number }>;
+    areas: Array<{ value: string; count: number }>;
+  }>({ propertyTypes: [], areas: [] });
+  const [quickFiltersLoading, setQuickFiltersLoading] = useState(true);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [rentRange, setRentRange] = useState({ min: 0, max: 500000 });
 
@@ -79,6 +84,24 @@ function PropertiesPageContent() {
       })
       .finally(() => {
         if (active) setAmenitiesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiClient.properties.getQuickFilterFacets()
+      .then((facets) => {
+        if (active) setQuickFilterFacets(facets);
+      })
+      .catch(() => {
+        if (active) setQuickFilterFacets({ propertyTypes: [], areas: [] });
+      })
+      .finally(() => {
+        if (active) setQuickFiltersLoading(false);
       });
 
     return () => {
@@ -183,6 +206,21 @@ function PropertiesPageContent() {
     }));
   };
 
+  const toggleQuickPropertyType = (selectedType: NonNullable<PropertySearchFilters['propertyType']>) => {
+    const nextType = localSearchParams.filters?.propertyType === selectedType ? undefined : selectedType;
+    setDraftFilters((previous) => ({ ...previous, propertyType: nextType }));
+    setSearchParams((previous) => {
+      const filters = { ...previous.filters, propertyType: nextType };
+      return {
+        ...previous,
+        page: 1,
+        filters: Object.values(filters).some((value) => value !== undefined && value !== '')
+          ? filters
+          : undefined,
+      };
+    });
+  };
+
   const preferredAreas = savedLocationPreferences?.preferredAreas
     .split(',')
     .map((area) => area.trim())
@@ -267,6 +305,33 @@ function PropertiesPageContent() {
     (count, value) => count + (Array.isArray(value) ? Number(value.length > 0) : Number(value !== undefined)),
     0,
   );
+  const quickFilterChips = [
+    {
+      key: 'all',
+      label: t.common.actions.all,
+      count: undefined,
+      active: activeFilterCount === 0,
+      onClick: handleClearFilters,
+    },
+    ...quickFilterFacets.propertyTypes.map((facet) => {
+      const value = facet.value as NonNullable<PropertySearchFilters['propertyType']>;
+      return {
+        key: `type-${value}`,
+        label: t.common.properties.propertyTypes[value] || value,
+        count: facet.count,
+        active: localSearchParams.filters?.propertyType === value,
+        onClick: () => toggleQuickPropertyType(value),
+      };
+    }),
+    ...quickFilterFacets.areas.map((facet) => ({
+      key: `area-${facet.value}`,
+      label: facet.value,
+      count: facet.count,
+      active: localSearchParams.filters?.area === facet.value ||
+        Boolean(localSearchParams.filters?.areas?.includes(facet.value)),
+      onClick: () => toggleQuickArea(facet.value),
+    })),
+  ];
   const priceRangeInvalid = draftFilters.minRent !== undefined &&
     draftFilters.maxRent !== undefined &&
     draftFilters.minRent > draftFilters.maxRent;
@@ -656,47 +721,33 @@ function PropertiesPageContent() {
             </div>
 
             {/* Quick Filter Chips Rail - Mobile */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 text-xs">
-              {[
-                { label: t.common.actions.all, active: !localSearchParams.filters?.propertyType && !localSearchParams.filters?.area && !localSearchParams.filters?.areas?.length && !localSearchParams.filters?.city && !localSearchParams.filters?.district, onClick: handleClearFilters },
-                { label: t.common.properties.propertyTypes.apartment, active: localSearchParams.filters?.propertyType === 'apartment', onClick: () => {
-                  triggerHaptic();
-                  const nextType = localSearchParams.filters?.propertyType === 'apartment' ? undefined : 'apartment';
-                  handleFilterChange('propertyType', nextType as any);
-                  setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, propertyType: nextType as any } }));
-                }},
-                { label: t.common.properties.propertyTypes.flat, active: localSearchParams.filters?.propertyType === 'flat', onClick: () => {
-                  triggerHaptic();
-                  const nextType = localSearchParams.filters?.propertyType === 'flat' ? undefined : 'flat';
-                  handleFilterChange('propertyType', nextType as any);
-                  setSearchParams(prev => ({ ...prev, page: 1, filters: { ...prev.filters, propertyType: nextType as any } }));
-                }},
-                { label: 'Dhanmondi', active: localSearchParams.filters?.area === 'Dhanmondi' || Boolean(localSearchParams.filters?.areas?.includes('Dhanmondi')), onClick: () => {
-                  triggerHaptic();
-                  toggleQuickArea('Dhanmondi');
-                }},
-                { label: 'Gulshan', active: localSearchParams.filters?.area === 'Gulshan' || Boolean(localSearchParams.filters?.areas?.includes('Gulshan')), onClick: () => {
-                  triggerHaptic();
-                  toggleQuickArea('Gulshan');
-                }},
-                { label: 'Uttara', active: localSearchParams.filters?.area === 'Uttara' || Boolean(localSearchParams.filters?.areas?.includes('Uttara')), onClick: () => {
-                  triggerHaptic();
-                  toggleQuickArea('Uttara');
-                }},
-              ].map((chip) => (
+            <div className="mb-1 flex items-center gap-2 overflow-x-auto pb-3 text-xs" aria-label="Quick property filters">
+              {quickFilterChips.map((chip) => (
                 <button
-                  key={chip.label}
+                  key={chip.key}
                   type="button"
-                  onClick={chip.onClick}
-                  className={`shrink-0 px-3.5 py-1.5 rounded-full font-medium transition-all active:scale-95 ${
+                  onClick={() => {
+                    triggerHaptic();
+                    chip.onClick();
+                  }}
+                  aria-pressed={chip.active}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 font-medium transition-colors active:scale-95 ${
                     chip.active
-                      ? 'bg-teal-600 text-white shadow-xs font-semibold'
-                      : 'bg-muted/70 text-foreground hover:bg-muted border border-border/60'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-background text-foreground hover:bg-muted'
                   }`}
                 >
                   {chip.label}
+                  {chip.count !== undefined && (
+                    <span className={chip.active ? 'text-primary-foreground/75' : 'text-muted-foreground'}>
+                      {chip.count}
+                    </span>
+                  )}
                 </button>
               ))}
+              {quickFiltersLoading && (
+                <span className="shrink-0 text-muted-foreground" role="status">Loading suggestions...</span>
+              )}
             </div>
 
             {/* Filter Bottom-Sheet Dialog - Mobile */}
@@ -924,7 +975,7 @@ function PropertiesPageContent() {
 
             {/* Content: Map View or List View */}
             {mobileView === 'map' ? (
-              <div className="h-[calc(100vh-270px)] rounded-2xl overflow-hidden border border-border/80 shadow-inner mt-2">
+              <div className="mt-2 min-h-[20rem] overflow-hidden rounded-xl border border-border/80" style={{ height: 'min(60dvh, 32rem)' }}>
                 <PropertyMap properties={properties} height="100%" />
               </div>
             ) : (
@@ -987,28 +1038,39 @@ function PropertiesPageContent() {
               </div>
             )}
 
-            {/* Floating Map/List View Toggle Pill */}
-            <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic();
-                  setMobileView(mobileView === 'list' ? 'map' : 'list');
-                }}
-                className="flex items-center gap-2 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-5 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-md active:scale-95 transition-all"
-              >
-                {mobileView === 'list' ? (
-                  <>
-                    <Map className="h-4 w-4" />
-                    <span>Map View</span>
-                  </>
-                ) : (
-                  <>
-                    <List className="h-4 w-4" />
-                    <span>List View</span>
-                  </>
-                )}
-              </button>
+            {/* Mobile map/list view control */}
+            <div
+              className="fixed left-1/2 z-30 -translate-x-1/2 rounded-lg border border-border bg-background/95 p-1 shadow-lg backdrop-blur"
+              style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}
+              role="group"
+              aria-label="Property view"
+            >
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic();
+                    setMobileView('list');
+                  }}
+                  aria-pressed={mobileView === 'list'}
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${mobileView === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                >
+                  <List className="h-4 w-4" />
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic();
+                    setMobileView('map');
+                  }}
+                  aria-pressed={mobileView === 'map'}
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${mobileView === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                >
+                  <Map className="h-4 w-4" />
+                  Map
+                </button>
+              </div>
             </div>
           </div>
         )}

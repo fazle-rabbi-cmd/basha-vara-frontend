@@ -22,12 +22,7 @@ const PlatformContext = createContext<PlatformContextType | undefined>(undefined
 export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [isNative, setIsNative] = useState(false);
   const [platform, setPlatform] = useState<PlatformType>('web');
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const native = Capacitor.isNativePlatform();
-    const mobileWidth = window.innerWidth < 768;
-    return native || mobileWidth;
-  });
+  const [isMobile, setIsMobile] = useState(false); // Default to false to avoid hydration mismatch
   const [isOnline, setIsOnline] = useState(true);
   const [connectionType, setConnectionType] = useState('unknown');
 

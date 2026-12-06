@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +12,6 @@ import { useApplications } from '@/features/applications/application-service';
 import { useFavourites } from '@/features/favourites/favourite-service';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
-import { TenantRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
 import { useTranslations } from '@/i18n';
 
@@ -85,8 +83,7 @@ export default function TenantDashboardPage() {
 
   if (isLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-64 mb-2" />
             <Skeleton variant="text" className="h-5 w-96" />
@@ -102,7 +99,6 @@ export default function TenantDashboardPage() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -110,10 +106,8 @@ export default function TenantDashboardPage() {
   const pendingApplications = applications.filter(a => a.status === 'pending' || a.status === 'shortlisted').length;
 
   return (
-    <TenantRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
+    <div>
+      {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {t.common.dashboard.welcome}, {user?.name}!
@@ -281,7 +275,5 @@ export default function TenantDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </PageLayout>
-    </TenantRoute>
   );
 }

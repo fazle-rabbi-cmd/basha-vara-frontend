@@ -1,12 +1,10 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
-import { LandlordRoute } from '@/features/auth/protected-route';
 import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { Shield, Eye, Info } from 'lucide-react';
@@ -110,10 +108,8 @@ export default function ContactPrivacySettingsPage() {
   ];
 
   return (
-    <LandlordRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          <div className="mb-8">
+    <div>
+      <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">Contact Privacy Settings</h1>
             <p className="text-muted-foreground">
               Control how your contact information is shared with tenants
@@ -253,8 +249,6 @@ export default function ContactPrivacySettingsPage() {
               </Button>
             </div>
           </div>
-        </div>
-      </PageLayout>
-    </LandlordRoute>
+    </div>
   );
 }

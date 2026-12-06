@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -275,7 +274,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
   if (isLoading) {
     return (
-      <PageLayout>
         <div className="w-full max-w-full overflow-x-hidden">
           <div className="container mx-auto px-4 py-6 sm:py-8">
             <div className="mb-6">
@@ -321,13 +319,11 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
             </div>
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   if (!property) {
     return (
-      <PageLayout>
         <div className="container mx-auto px-4 py-8">
           <div className="text-center py-12">
             <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -338,7 +334,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
             </Button>
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -359,7 +354,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   } : null);
 
   return (
-    <PageLayout>
+    <>
       <div className="w-full max-w-full overflow-x-hidden">
         {/* Mobile e bottom bar er jonno extra padding (pb-28), desktop e normal */}
         <div className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
@@ -1100,6 +1095,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </PageLayout>
+    </>
   );
 }

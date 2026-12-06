@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,7 +27,6 @@ import { apiClient } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Property } from '@/types';
-import { AdminRoute } from '@/features/auth/protected-route';
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -97,8 +95,7 @@ export default function AdminDashboardPage() {
 
   if (isLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div className="space-y-6">
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-64 mb-2" />
             <Skeleton variant="text" className="h-5 w-80" />
@@ -114,14 +111,11 @@ export default function AdminDashboardPage() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <AdminRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <div>
         {/* Header Banner */}
         <div className="flex flex-col gap-4 mb-8 pb-6 border-b border-border">
           <div>
@@ -385,7 +379,5 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
-    </PageLayout>
-    </AdminRoute>
   );
 }

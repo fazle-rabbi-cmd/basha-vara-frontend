@@ -1,6 +1,6 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
+import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { useLocale } from '@/components/shared/language-provider';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,6 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
 import { applyThemePreference, setThemePreference } from '@/components/shared/theme-provider';
 import { useState, useEffect, useRef, Suspense } from 'react';
-import { ProtectedRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
 import React from 'react';
 import { UserDocumentUpload, UserDocumentType } from '@/components/shared/user-document-upload';
@@ -454,9 +453,7 @@ function SettingsPageContent() {
   };
 
   return (
-    <ProtectedRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <div className="w-full max-w-7xl">
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.settings.title}</h1>
             <p className="text-muted-foreground">
@@ -555,7 +552,6 @@ function SettingsPageContent() {
                       <ChevronDown className="h-4 w-4 rotate-180" />
                     )}
                   </button>
-                  {/* Menu - always expanded on desktop, collapsible on mobile */}
                   <nav className={`space-y-1 max-h-[70vh] overflow-y-auto ${menuCollapsed ? 'hidden lg:block' : ''}`} suppressHydrationWarning>
                     {tabs.map((tab) => (
                       <button
@@ -1253,16 +1249,16 @@ function SettingsPageContent() {
               )}
             </div>
           </div>
-        </div>
-      </PageLayout>
-    </ProtectedRoute>
+    </div>
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
-      <SettingsPageContent />
-    </Suspense>
+    <DashboardLayout pageTitle="Settings">
+      <Suspense fallback={<div className="flex items-center justify-center min-h-64">Loading...</div>}>
+        <SettingsPageContent />
+      </Suspense>
+    </DashboardLayout>
   );
 }

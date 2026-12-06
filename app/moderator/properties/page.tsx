@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +23,6 @@ import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { ListingStatus, Property } from '@/types';
-import { ModeratorRoute } from '@/features/auth/protected-route';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
 import { Pagination } from '@/components/ui/pagination';
@@ -141,25 +139,17 @@ function ModeratorPropertiesContent() {
   };
 
   return (
-    <ModeratorRoute>
+    <>
       <PullToRefreshIndicator
         pullDistance={pullDistance}
         isPulling={isPulling}
         isRefreshing={isRefreshing}
         threshold={80}
       />
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+        <div>
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-                <a href="/moderator/dashboard" className="hover:text-primary transition-colors">
-                  Moderator Console
-                </a>
-                <span>/</span>
-                <span className="text-foreground font-medium">Property Moderation</span>
-              </div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground">
                 Property Moderation
               </h1>
@@ -339,26 +329,21 @@ function ModeratorPropertiesContent() {
             ariaLabel="Moderator properties pagination"
           />
         </div>
-      </PageLayout>
-    </ModeratorRoute>
+    </>
   );
 }
 
 export default function ModeratorPropertiesPage() {
   return (
     <Suspense fallback={
-      <ModeratorRoute>
-        <PageLayout>
-          <div className="container mx-auto px-4 py-8">
-            <Skeleton className="h-10 w-64 mb-6" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-4"><Skeleton className="h-48 w-full" /></Card>
-              ))}
-            </div>
-          </div>
-        </PageLayout>
-      </ModeratorRoute>
+      <div>
+        <Skeleton className="h-10 w-64 mb-6" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="p-4"><Skeleton className="h-48 w-full" /></Card>
+          ))}
+        </div>
+      </div>
     }>
       <ModeratorPropertiesContent />
     </Suspense>

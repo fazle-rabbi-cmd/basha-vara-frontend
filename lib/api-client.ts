@@ -236,8 +236,8 @@ async function fetchJson<T>(
   const method = options.method || 'GET';
   const cacheKey = `${method}:${url}`;
 
-  // Request deduplication - prevent duplicate simultaneous requests
-  if (method === 'GET' && !isRetry && pendingRequests.has(cacheKey)) {
+  // Request deduplication - prevent duplicate simultaneous requests (skip when caller passes AbortSignal so one caller aborting never cancels another)
+  if (method === 'GET' && !isRetry && !options.signal && pendingRequests.has(cacheKey)) {
     return pendingRequests.get(cacheKey) as Promise<T>;
   }
 
@@ -335,14 +335,14 @@ async function fetchJson<T>(
       return data as T;
     } finally {
       // Clean up pending request
-      if (method === 'GET' && !isRetry) {
+      if (method === 'GET' && !isRetry && !options.signal) {
         pendingRequests.delete(cacheKey);
       }
     }
   })();
 
   // Store promise for deduplication
-  if (method === 'GET' && !isRetry) {
+  if (method === 'GET' && !isRetry && !options.signal) {
     pendingRequests.set(cacheKey, requestPromise);
   }
 

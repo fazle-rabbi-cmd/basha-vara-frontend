@@ -95,7 +95,7 @@ export default function LoginPage() {
   };
 
   return (
-    <PageLayout>
+    <PageLayout hideBottomNav>
       <div className="min-h-[calc(100vh-200px)] flex items-center justify-center py-12 px-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">

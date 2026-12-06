@@ -136,6 +136,41 @@ describe('api-client fetchJson behaviors', () => {
     expect((global.fetch as any).mock.calls.length).toBe(1);
   });
 
+  it('does not share an aborted AbortSignal request with a subsequent GET request', async () => {
+    const controller1 = new AbortController();
+    const controller2 = new AbortController();
+
+    (global.fetch as any).mockImplementationOnce((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      });
+    });
+
+    (global.fetch as any).mockResolvedValueOnce(
+      mockFetchResponse({
+        data: [{ id: 'p1', title: 'Listed Home', rentAmount: 25000, status: 'PUBLISHED', amenities: [], photos: [] }],
+        total: 1,
+        page: 1,
+        limit: 12,
+        totalPages: 1,
+      }),
+    );
+
+    const p1 = apiClient.properties.getMyProperties({ page: 1, limit: 12 }, { signal: controller1.signal });
+    controller1.abort();
+    const p2 = apiClient.properties.getMyProperties({ page: 1, limit: 12 }, { signal: controller2.signal });
+
+    await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+    const res2 = await p2;
+    expect(res2.data).toHaveLength(1);
+    expect(res2.data[0].title).toBe('Listed Home');
+    expect((global.fetch as any).mock.calls.length).toBe(2);
+  });
+
   it('does not cache POST responses', async () => {
     (global.fetch as any).mockResolvedValue(mockFetchResponse({ message: 'ok' }));
 

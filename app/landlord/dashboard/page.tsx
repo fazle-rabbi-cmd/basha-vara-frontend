@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +13,6 @@ import { useApplications } from '@/features/applications/application-service';
 import { apiClient } from '@/lib/api-client';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
-import { LandlordRoute } from '@/features/auth/protected-route';
 
 export default function LandlordDashboardPage() {
   const { user } = useAuth();
@@ -87,8 +85,7 @@ export default function LandlordDashboardPage() {
 
   if (isLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-72" />
@@ -104,7 +101,6 @@ export default function LandlordDashboardPage() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -113,10 +109,8 @@ export default function LandlordDashboardPage() {
   const pendingApplications = applications.filter(a => a.status === 'pending' || a.status === 'submitted' || a.status === 'under_review').length;
 
   return (
-    <LandlordRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
+    <div>
+      {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               Landlord Dashboard
@@ -299,7 +293,5 @@ export default function LandlordDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </PageLayout>
-    </LandlordRoute>
   );
 }

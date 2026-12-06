@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,7 +51,6 @@ interface TenantInfo {
 import { useEffect, useState, useRef, useCallback, Suspense, Fragment } from 'react';
 import { formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { LandlordRoute } from '@/features/auth/protected-route';
 import { useSearchParams } from 'next/navigation';
 
 const APPLICATION_PAGE_SIZES = [10, 25, 50] as const;
@@ -333,8 +331,7 @@ function LandlordApplicationsContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
@@ -359,14 +356,12 @@ function LandlordApplicationsContent() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <LandlordRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <>
+        <div>
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {filterPropertyTitle ? `Applications: ${filterPropertyTitle}` : 'Rental Applications'}
@@ -972,14 +967,13 @@ function LandlordApplicationsContent() {
           }}
         />
       )}
-    </PageLayout>
-    </LandlordRoute>
+    </>
   );
 }
 
 export default function LandlordApplicationsPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]">Loading...</div>}>
       <LandlordApplicationsContent />
     </Suspense>
   );

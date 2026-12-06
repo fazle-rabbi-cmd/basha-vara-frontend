@@ -39,7 +39,7 @@ export function MobileBottomNav() {
       href: '/properties',
       label: 'Explore',
       icon: Search,
-      isActive: pathname === '/properties' || (pathname.startsWith('/properties/') && pathname !== '/properties'),
+      isActive: pathname === '/properties' || pathname.startsWith('/properties/') || pathname.startsWith('/property-detail'),
     },
     {
       href: isLandlord ? '/landlord/properties' : '/tenant/favourites',
@@ -88,6 +88,7 @@ export function MobileBottomNav() {
               <Link
                 key={tab.href}
                 href={tab.href}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => triggerHaptic()}
                 className={`flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none ${
                   active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'

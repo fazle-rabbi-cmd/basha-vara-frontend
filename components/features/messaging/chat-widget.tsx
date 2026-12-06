@@ -11,6 +11,7 @@ import { webSocketService } from '@/lib/websocket';
 import { ChatList } from './chat-list';
 import { ChatThread } from './chat-thread';
 import { Badge } from '@/components/ui/badge';
+import { useChatWidget } from './chat-widget-context';
 
 interface Conversation {
   userId: string;
@@ -38,6 +39,7 @@ export function ChatWidget() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { isConnected } = useWebSocket();
+  const { setUnreadCount } = useChatWidget();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -59,6 +61,7 @@ export function ChatWidget() {
         setConversations(data || []);
         const unread = data?.reduce((sum: number, conv: any) => sum + conv.unreadCount, 0) || 0;
         setTotalUnread(unread);
+        setUnreadCount(unread);
       } catch (error) {
         console.error('Failed to fetch conversations', error);
       }
@@ -144,6 +147,7 @@ export function ChatWidget() {
           )
         );
         setTotalUnread((prev) => Math.max(0, prev - selectedConversation.unreadCount));
+        setUnreadCount((prev) => Math.max(0, prev - selectedConversation.unreadCount));
       } catch (error) {
         showToast('error', 'Failed to load messages');
       } finally {

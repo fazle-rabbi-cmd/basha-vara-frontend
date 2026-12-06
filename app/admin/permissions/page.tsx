@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +10,6 @@ import { ShieldCheck, Search, Save, RefreshCw, Check, X, Plus, Pencil, Trash2, A
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { useState, useEffect } from 'react';
-import { AdminRoute } from '@/features/auth/protected-route';
 import { useAuth } from '@/features/auth/auth-context';
 
 interface Permission {
@@ -233,8 +231,7 @@ export default function AdminPermissionsPage() {
 
   if (isLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-64 mb-2" />
             <Skeleton variant="text" className="h-5 w-80" />
@@ -248,14 +245,12 @@ export default function AdminPermissionsPage() {
             </Card>
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <AdminRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <>
+      <div>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-border">
             <div>
               <div className="flex items-center gap-2 mb-1">
@@ -620,7 +615,6 @@ export default function AdminPermissionsPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </PageLayout>
-    </AdminRoute>
+    </>
   );
 }

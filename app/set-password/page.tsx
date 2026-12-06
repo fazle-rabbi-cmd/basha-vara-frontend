@@ -50,8 +50,8 @@ function SetPasswordContent() {
   };
 
   return (
-    <PageLayout>
-      <main className="mx-auto flex min-h-[calc(100vh-12rem)] w-full max-w-lg items-center px-4 py-12">
+    <PageLayout hideBottomNav>
+      <div className="mx-auto flex min-h-[calc(100vh-12rem)] w-full max-w-lg items-center px-4 py-12">
         <Card className="w-full">
           <CardHeader>
             <CardTitle>{isComplete ? 'Password updated' : 'Choose a password'}</CardTitle>
@@ -106,7 +106,7 @@ function SetPasswordContent() {
             )}
           </CardContent>
         </Card>
-      </main>
+        </div>
     </PageLayout>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, X, User, FileText, Calendar, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { Bell, User, FileText, Calendar, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useNotifications } from '@/features/notifications/notification-service';
@@ -153,7 +153,9 @@ export function NotificationDropdown() {
         variant="ghost"
         size="sm"
         onClick={handleToggle}
-        className="relative"
+        aria-label="Notifications"
+        title="Notifications"
+        className="relative h-10 w-10 p-0"
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -167,7 +169,7 @@ export function NotificationDropdown() {
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 bg-background border border-border rounded-lg shadow-lg z-50 max-h-[500px] flex flex-col">
+        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] bg-background border border-border rounded-lg shadow-lg z-50 max-h-[500px] flex flex-col sm:w-96">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold text-lg">Notifications</h3>
             {unreadCount > 0 && (

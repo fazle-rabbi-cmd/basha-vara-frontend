@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +19,6 @@ import Link from 'next/link';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { useState, useEffect } from 'react';
-import { ModeratorRoute } from '@/features/auth/protected-route';
 import { useAuth } from '@/features/auth/auth-context';
 
 export default function ModeratorDashboardPage() {
@@ -47,17 +45,12 @@ export default function ModeratorDashboardPage() {
   }, []);
 
   return (
-    <ModeratorRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <span>Moderation Console</span>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              Moderator Dashboard
-            </h1>
+    <div>
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          Moderator Dashboard
+        </h1>
             <p className="text-muted-foreground mt-1 text-sm md:text-base">
               Monitor and moderate platform content to ensure quality and compliance.
             </p>
@@ -230,7 +223,5 @@ export default function ModeratorDashboardPage() {
             </CardContent>
           </Card>
         </div>
-      </PageLayout>
-    </ModeratorRoute>
   );
 }

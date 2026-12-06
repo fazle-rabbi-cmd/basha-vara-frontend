@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -414,7 +413,6 @@ function PropertiesPageContent() {
     (draftFilters.maxRent < rentRange.min || draftFilters.maxRent > rentRange.max);
 
   return (
-    <PageLayout>
       <div className="container mx-auto px-4 py-6 sm:py-8">
         {/* Header */}
         <div className="mb-6 sm:mb-8">
@@ -1155,7 +1153,6 @@ function PropertiesPageContent() {
           </div>
         )}
       </div>
-    </PageLayout>
   );
 }
 

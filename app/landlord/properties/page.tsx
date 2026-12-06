@@ -3,7 +3,6 @@
 export const dynamic = 'force-dynamic';
 
 import dynamicImport from 'next/dynamic';
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +30,6 @@ import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton
 import { PhotoUpload } from '@/components/shared/photo-upload';
 import { AmenitySelector } from '@/components/shared/amenity-selector';
 import { ListingStatus, Property } from '@/types';
-import { LandlordRoute } from '@/features/auth/protected-route';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
@@ -173,8 +171,10 @@ function LandlordPropertiesContent() {
   }, [searchInput, searchQuery, updateQueryParams]);
 
   useEffect(() => {
-    loadProperties();
-  }, [user, loadProperties]);
+    if (user?.id) {
+      loadProperties();
+    }
+  }, [user?.id, loadProperties]);
 
   const handleEditProperty = async (propertyId: string) => {
     try {
@@ -392,33 +392,27 @@ function LandlordPropertiesContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="w-full max-w-full overflow-x-hidden">
-          <div className="container mx-auto px-4 py-6 sm:py-8">
-            <div className="mb-6 sm:mb-8">
-              <Skeleton variant="text" className="h-8 sm:h-9 w-48 mb-2" />
-              <Skeleton variant="text" className="h-5 w-32" />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 [&>*]:min-w-0">
-              {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} variant="landlord" />)}
-            </div>
-          </div>
+      <div>
+        <div className="mb-6 sm:mb-8">
+          <Skeleton variant="text" className="h-8 sm:h-9 w-48 mb-2" />
+          <Skeleton variant="text" className="h-5 w-32" />
         </div>
-      </PageLayout>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 [&>*]:min-w-0">
+          {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} variant="landlord" />)}
+        </div>
+      </div>
     );
   }
 
   return (
-    <LandlordRoute>
+    <>
       <PullToRefreshIndicator
         pullDistance={pullDistance}
         isPulling={isPulling}
         isRefreshing={isRefreshing}
         threshold={80}
       />
-      <PageLayout>
-        <div className="w-full max-w-full overflow-x-hidden">
-          <div className="container mx-auto px-4 py-6 sm:py-8">
+        <div>
             {/* Page header: mobile e stack, desktop e side-by-side */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8">
               <div className="min-w-0">
@@ -489,7 +483,7 @@ function LandlordPropertiesContent() {
                       ? 'Try adjusting your search or filter status'
                       : 'Start by adding your first property to reach verified prospective tenants'}
                   </p>
-                  {searchQuery || statusFilter !== 'all' ? (
+                  {(searchQuery || statusFilter !== 'all') && (
                     <Button
                       variant="outline"
                       onClick={() => {
@@ -498,11 +492,6 @@ function LandlordPropertiesContent() {
                       }}
                     >
                       Clear Filters
-                    </Button>
-                  ) : (
-                    <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
-                      <Plus className="h-5 w-5 mr-2" />
-                      Add Your First Property
                     </Button>
                   )}
                 </CardContent>
@@ -529,10 +518,10 @@ function LandlordPropertiesContent() {
                 />
               </>
             )}
-          </div>
         </div>
 
         {/* Add/Edit Property Modal */}
+
         <Dialog open={isDialogOpen} onOpenChange={(open) => {
           if (!open) {
             setFormData({
@@ -542,6 +531,9 @@ function LandlordPropertiesContent() {
             setPropertyPhotos([]);
             setCreatedPropertyId(null);
             setEditingPropertyId(null);
+            if (searchParams.get('dialog') || searchParams.get('edit')) {
+              updateQueryParams({ dialog: undefined, edit: undefined }, 'replace');
+            }
           }
           setIsDialogOpen(open);
         }}>
@@ -1601,14 +1593,13 @@ function LandlordPropertiesContent() {
             )}
           </DialogContent>
         </Dialog>
-      </PageLayout>
-    </LandlordRoute>
+    </>
   );
 }
 
 export default function LandlordPropertiesPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]">Loading...</div>}>
       <LandlordPropertiesContent />
     </Suspense>
   );

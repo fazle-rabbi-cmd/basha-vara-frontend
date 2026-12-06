@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { Calendar, FileText, User, Bell, CheckCircle, Clock, Trash2, AlertCircle } from 'lucide-react';
+import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -208,8 +209,7 @@ function NotificationsContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-4 md:py-8 max-w-4xl">
+    <div className="mx-auto w-full max-w-4xl">
         <div className="mb-6 md:mb-8">
           <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">Notifications</h1>
           <p className="text-sm md:text-base text-muted-foreground">
@@ -377,19 +377,20 @@ function NotificationsContent() {
           />
           </>
         )}
-      </div>
     </div>
   );
 }
 
 export default function NotificationsPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Clock className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    }>
-      <NotificationsContent />
-    </Suspense>
+    <DashboardLayout pageTitle="Notifications">
+      <Suspense fallback={
+        <div className="flex min-h-64 items-center justify-center">
+          <Clock className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      }>
+        <NotificationsContent />
+      </Suspense>
+    </DashboardLayout>
   );
 }

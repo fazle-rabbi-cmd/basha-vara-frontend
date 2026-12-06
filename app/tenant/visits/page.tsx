@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +23,6 @@ import { VisitRequest, Property } from '@/types';
 import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { formatDate } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { TenantRoute } from '@/features/auth/protected-route';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
@@ -156,8 +154,7 @@ function TenantVisitsContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
@@ -182,14 +179,12 @@ function TenantVisitsContent() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <TenantRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <>
+        <div>
           <div className="mb-6">
             <h1 className="text-3xl font-bold text-foreground mb-2">My Visit Requests</h1>
             <p className="text-muted-foreground">
@@ -602,26 +597,21 @@ function TenantVisitsContent() {
           }}
         />
       )}
-    </PageLayout>
-    </TenantRoute>
+    </>
   );
 }
 
 export default function TenantVisitsPage() {
   return (
     <Suspense fallback={
-      <TenantRoute>
-        <PageLayout>
-          <div className="container mx-auto px-4 py-8">
-            <Skeleton variant="text" className="h-9 w-48 mb-6" />
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
-              ))}
-            </div>
-          </div>
-        </PageLayout>
-      </TenantRoute>
+      <div>
+        <Skeleton variant="text" className="h-9 w-48 mb-6" />
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
+          ))}
+        </div>
+      </div>
     }>
       <TenantVisitsContent />
     </Suspense>

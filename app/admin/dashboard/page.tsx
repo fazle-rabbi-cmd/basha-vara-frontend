@@ -49,12 +49,12 @@ export default function AdminDashboardPage() {
   });
 
   const loadData = async () => {
-    const [metricsData, propsData] = await Promise.all([
+    const [metricsData, propsRes] = await Promise.all([
       apiClient.admin.getMetrics(),
-      apiClient.admin.getProperties(),
+      apiClient.admin.getProperties({ limit: 10 }),
     ]);
 
-    setProperties(propsData);
+    setProperties(Array.isArray(propsRes) ? propsRes : propsRes.data);
     setMetrics({
       totalProperties: metricsData.properties.total,
       publishedProperties: metricsData.properties.published,

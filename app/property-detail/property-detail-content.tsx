@@ -149,7 +149,8 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
     try {
       console.log('Fetching visits for property:', propertyId, 'Retry:', retryCount);
       console.log('Current user ID:', user?.id);
-      const visits = await apiClient.visits.getMyVisits();
+      const visitsRes = await apiClient.visits.getMyVisits({ limit: 100 });
+      const visits = Array.isArray(visitsRes) ? visitsRes : visitsRes.data;
       console.log('All visits:', visits);
       console.log('Number of visits:', visits.length);
 
@@ -183,7 +184,8 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
   const fetchApplicationStatus = async () => {
     try {
-      const applications = await apiClient.applications.getMyApplications();
+      const appsRes = await apiClient.applications.getMyApplications({ limit: 100 });
+      const applications = Array.isArray(appsRes) ? appsRes : appsRes.data;
       const pendingApp = applications.find(
         (a) => a.propertyId === propertyId && a.status !== 'withdrawn' && a.status !== 'rejected'
       );

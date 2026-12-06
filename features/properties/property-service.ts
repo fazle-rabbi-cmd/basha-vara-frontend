@@ -20,14 +20,19 @@ export const clearPropertyCache = () => {
 
 export const propertyService = {
   // Get all properties with optional filtering and pagination
-  getProperties: async (params?: PropertySearchParams): Promise<PaginatedResponse<Property>> => {
+  getProperties: async (
+    params?: PropertySearchParams,
+    requestOptions?: { signal?: AbortSignal },
+  ): Promise<PaginatedResponse<Property>> => {
     const cacheKey = JSON.stringify(params || {});
     const cached = propertiesCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
       return cached.data;
     }
 
-    const res = await apiClient.properties.getAll(params);
+    const res = requestOptions
+      ? await apiClient.properties.getAll(params, requestOptions)
+      : await apiClient.properties.getAll(params);
     if (res.data && res.data.length > 0) {
       cachedAreas = Array.from(new Set([...cachedAreas, ...res.data.map((p) => p.area)])).sort();
     }
@@ -62,7 +67,8 @@ export const propertyService = {
 
   // Get landlord's own properties
   getLandlordProperties: async (status?: ListingStatus): Promise<Property[]> => {
-    return await apiClient.properties.getMyProperties(status);
+    const res = await apiClient.properties.getMyProperties(status);
+    return Array.isArray(res) ? res : res?.data || [];
   },
 
   // Create new property
@@ -123,12 +129,16 @@ export const useProperties = () => {
     limit: 12,
     totalPages: 1,
   });
+  const requestSeqRef = React.useRef(0);
 
   const fetchProperties = React.useCallback(async (params?: PropertySearchParams) => {
+    requestSeqRef.current += 1;
+    const seq = requestSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const response = await propertyService.getProperties(params);
+      if (seq !== requestSeqRef.current) return;
       setProperties(response.data);
       setPagination({
         total: response.total,
@@ -137,9 +147,12 @@ export const useProperties = () => {
         totalPages: response.totalPages,
       });
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to fetch properties');
     } finally {
-      setIsLoading(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 

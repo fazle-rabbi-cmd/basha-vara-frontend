@@ -22,26 +22,45 @@ import {
   X,
   AlertTriangle,
   Copy,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { User, UserRole, UserStatus, Role } from '@/types';
 import { AdminRoute } from '@/features/auth/protected-route';
 import { useAuth } from '@/features/auth/auth-context';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
+import { Pagination } from '@/components/ui/pagination';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
-export default function AdminUsersManagementPage() {
+const USER_PAGE_SIZES = [10, 20, 50] as const;
+
+function AdminUsersManagementContent() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 20,
+    allowedLimits: USER_PAGE_SIZES,
+  });
+
+  const searchQuery = searchParams.get('search') || '';
+  const roleFilter = searchParams.get('role') || 'all';
+  const statusFilter = searchParams.get('status') || 'all';
+
   const [users, setUsers] = useState<User[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [roles, setRoles] = useState<Role[]>([]);
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [editingRoleUserId, setEditingRoleUserId] = useState<string | null>(null);
 
   const [isAddRoleDialogOpen, setIsAddRoleDialogOpen] = useState(false);
@@ -64,27 +83,50 @@ export default function AdminUsersManagementPage() {
   const isSuperAdmin = user?.roles?.includes('super_admin');
   const isAdmin = user?.roles?.includes('admin') || isSuperAdmin;
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
       clearCache();
-      const data = await apiClient.admin.getUsers();
-      setUsers(data);
-    } catch (error) {
+      const res = await apiClient.admin.getUsers(
+        {
+          page,
+          limit,
+          search: searchQuery || undefined,
+          role: roleFilter === 'all' ? undefined : roleFilter,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setUsers(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || !req.isCurrent()) return;
+      const msg = error instanceof Error ? error.message : 'Failed to load users';
+      setFetchError(msg);
       showToast('error', 'Failed to load users');
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [beginRequest, page, limit, searchQuery, roleFilter, statusFilter, showToast]);
 
-  const fetchRoles = async () => {
+  const fetchRoles = useCallback(async () => {
     try {
       const data = await apiClient.admin.getRoles();
       setRoles(data);
-    } catch (error) {
+    } catch {
       showToast('error', 'Failed to load roles');
     }
-  };
+  }, [showToast]);
 
   const { isPulling, pullDistance, isRefreshing } = usePullToRefresh({
     onRefresh: fetchUsers,
@@ -92,27 +134,27 @@ export default function AdminUsersManagementPage() {
   });
 
   useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
     fetchUsers();
+  }, [fetchUsers]);
+
+  useEffect(() => {
     fetchRoles();
-  }, []);
+  }, [fetchRoles]);
 
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      const matchesSearch =
-        u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (u.phone && u.phone.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      const matchesRole =
-        roleFilter === 'all' ? true : u.roles?.map((r: string) => r.toLowerCase()).includes(roleFilter);
-
-      const userStatus = u.status || 'ACTIVE';
-      const matchesStatus =
-        statusFilter === 'all' ? true : userStatus === statusFilter;
-
-      return matchesSearch && matchesRole && matchesStatus;
-    });
-  }, [users, searchQuery, roleFilter, statusFilter, roles]);
+  const filteredUsers = users;
 
   const handleToggleStatus = async (targetUser: User) => {
     const currentStatus = targetUser.status || 'ACTIVE';
@@ -301,13 +343,13 @@ export default function AdminUsersManagementPage() {
               Refresh
             </Button>
             <Badge variant="outline" className="px-3 py-1 text-sm">
-              Total Users: {users.length}
+              Total Users: {pagination.total}
             </Badge>
           </div>
         </div>
 
         {/* Filter Bar */}
-        <Card className="mb-8 border-border/70 shadow-sm">
+        <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
           <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="relative">
@@ -315,8 +357,8 @@ export default function AdminUsersManagementPage() {
                 <Input
                   placeholder="Search by name, email, or phone number..."
                   className="pl-9"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                 />
               </div>
 
@@ -324,7 +366,7 @@ export default function AdminUsersManagementPage() {
                 <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
                 <select
                   value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
+                  onChange={(e) => updateQueryParams({ role: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="all">All Roles</option>
@@ -340,7 +382,7 @@ export default function AdminUsersManagementPage() {
                 <ShieldCheck className="h-4 w-4 text-muted-foreground shrink-0" />
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => updateQueryParams({ status: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="all">All Account Statuses</option>
@@ -352,7 +394,18 @@ export default function AdminUsersManagementPage() {
           </CardContent>
         </Card>
 
-        {/* User Accounts Table */}
+        {fetchError ? (
+          <Card className="mb-6 border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
+              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={fetchUsers}>
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+        /* User Accounts Table */
         <Card className="overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -496,6 +549,21 @@ export default function AdminUsersManagementPage() {
             </table>
           </div>
         </Card>
+        )}
+
+        <Pagination
+          page={pagination.page || page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={limit}
+          onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+          onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+          pageSizeOptions={[...USER_PAGE_SIZES]}
+          itemLabel="users"
+          isLoading={isLoading}
+          scrollTargetRef={resultsTopRef}
+          ariaLabel="Admin users pagination"
+        />
 
         {/* Add Role Dialog */}
         <Dialog open={isAddRoleDialogOpen} onOpenChange={setIsAddRoleDialogOpen}>
@@ -722,5 +790,22 @@ export default function AdminUsersManagementPage() {
       </div>
     </PageLayout>
     </AdminRoute>
+  );
+}
+
+export default function AdminUsersManagementPage() {
+  return (
+    <Suspense fallback={
+      <AdminRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton className="h-10 w-64 mb-6" />
+            <Card className="p-6"><Skeleton className="h-64 w-full" /></Card>
+          </div>
+        </PageLayout>
+      </AdminRoute>
+    }>
+      <AdminUsersManagementContent />
+    </Suspense>
   );
 }

@@ -2,22 +2,34 @@
 import React from 'react';
 import { VisitRequest, VisitStatus } from '@/types';
 import { apiClient } from '@/lib/api-client';
+import type { LandlordVisitQuery } from '@/lib/api-client';
 
 export const visitService = {
   // Get visit requests for tenant
-  getVisitsByTenant: async (_tenantId: string): Promise<VisitRequest[]> => {
-    return await apiClient.visits.getMyVisits();
+  getVisitsByTenant: async (
+    _tenantId: string,
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+  ): Promise<VisitRequest[]> => {
+    const res = await apiClient.visits.getMyVisits(query);
+    return Array.isArray(res) ? res : res?.data || [];
+  },
+
+  getTenantVisitsPaginated: async (
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+    requestOptions?: { signal?: AbortSignal },
+  ) => {
+    return await apiClient.visits.getMyVisits(query, requestOptions);
   },
 
   // Get visit requests for landlord
-  getVisitsByLandlord: async (_landlordId: string): Promise<any[]> => {
-    return await apiClient.visits.getLandlordVisits();
+  getVisitsByLandlord: async (_landlordId: string, query?: LandlordVisitQuery) => {
+    return await apiClient.visits.getLandlordVisits(query);
   },
 
   // Get visit requests for property
   getVisitsByProperty: async (propertyId: string): Promise<VisitRequest[]> => {
-    const all = await apiClient.visits.getLandlordVisits();
-    return all.filter((v: any) => v.propertyId === propertyId);
+    const page = await apiClient.visits.getLandlordVisits({ propertyId, pageSize: 100 });
+    return page.data as VisitRequest[];
   },
 
   // Create visit request
@@ -63,21 +75,43 @@ export const useVisits = (arg1?: string, arg2?: string) => {
   const [visits, setVisits] = React.useState<any[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [pagination, setPagination] = React.useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
 
-  const fetchVisits = React.useCallback(async () => {
-    if (!userId) return;
+  const fetchVisits = React.useCallback(async (query?: LandlordVisitQuery): Promise<any[]> => {
+    if (!userId) return [];
     setIsLoading(true);
     setError(null);
     try {
       let data: any[] = [];
       if (userRole === 'landlord') {
-        data = await visitService.getVisitsByLandlord(userId);
+        const result = await visitService.getVisitsByLandlord(userId, query);
+        data = result.data;
+        setPagination({
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          totalPages: result.totalPages,
+        });
       } else {
-        data = await visitService.getVisitsByTenant(userId);
+        const result = await apiClient.visits.getMyVisits({
+          page: query?.page ?? 1,
+          limit: query?.limit ?? query?.pageSize ?? 25,
+          status: query?.status,
+          search: query?.search,
+        });
+        data = result.data;
+        setPagination({
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          totalPages: result.totalPages,
+        });
       }
       setVisits(data);
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch visits');
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -109,6 +143,7 @@ export const useVisits = (arg1?: string, arg2?: string) => {
 
   return {
     visits,
+    pagination,
     isLoading,
     error,
     fetchVisits,

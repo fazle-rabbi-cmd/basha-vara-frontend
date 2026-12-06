@@ -32,8 +32,8 @@ export default function LandlordDashboardPage() {
       hasLoadedRef.current = true;
       setIsLoading(true);
       Promise.all([
-        apiClient.properties.getMyProperties()
-          .then(setProperties)
+        apiClient.properties.getMyProperties({ limit: 50 })
+          .then((res) => setProperties(Array.isArray(res) ? res : res.data))
           .catch(() => setProperties([])),
         fetchVisits(),
         fetchApplications(),
@@ -109,7 +109,7 @@ export default function LandlordDashboardPage() {
   }
 
   const availableProperties = properties.filter(p => p.status === 'available').length;
-  const pendingVisits = visits.filter(v => v.status === 'pending').length;
+  const pendingVisits = visits.filter(v => v.status === 'pending' || v.status === 'requested').length;
   const pendingApplications = applications.filter(a => a.status === 'pending' || a.status === 'submitted' || a.status === 'under_review').length;
 
   return (

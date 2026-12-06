@@ -4,50 +4,87 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, Heart, RefreshCw } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
+import { ArrowRight, Heart, RefreshCw, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useFavourites } from '@/features/favourites/favourite-service';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { Property } from '@/types';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { PropertyCard } from '@/components/shared/property-card';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
 import { TenantRoute } from '@/features/auth/protected-route';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
-export default function TenantFavouritesPage() {
+const FAVOURITE_PAGE_SIZES = [12, 24, 48] as const;
+
+function TenantFavouritesContent() {
   const { user } = useAuth();
   const { toggleFavourite } = useFavourites(user?.id || '', user?.role || '');
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const hasLoadedRef = useRef(false);
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 12,
+    allowedLimits: FAVOURITE_PAGE_SIZES,
+  });
 
-  const loadFavourites = async () => {
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 0 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadFavourites = useCallback(async () => {
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     clearCache();
     try {
-      const favProperties = await apiClient.favourites.getMyFavourites();
-      setProperties(favProperties);
-    } catch {
+      const res = await apiClient.favourites.getMyFavourites(
+        { page, limit },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+
+      if (res.data.length === 0 && page > 1 && res.total > 0) {
+        updateQueryParams({ page: Math.max(1, res.totalPages || page - 1) }, 'replace');
+        return;
+      }
+
+      setProperties(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+      setHasLoadedOnce(true);
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load saved properties');
       setProperties([]);
+      setHasLoadedOnce(true);
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [beginRequest, page, limit, updateQueryParams]);
 
   useEffect(() => {
-    if (user?.id && !hasLoadedRef.current) {
-      hasLoadedRef.current = true;
+    if (user?.id) {
       loadFavourites();
     }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, loadFavourites]);
 
   const handleRemoveFavourite = async (propertyId: string) => {
     await toggleFavourite(propertyId);
     await loadFavourites();
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
@@ -67,11 +104,11 @@ export default function TenantFavouritesPage() {
     <TenantRoute>
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
-          <div className="flex items-center justify-between mb-8">
+          <div ref={resultsTopRef} className="flex items-center justify-between mb-8">
             <div>
               <h1 className="text-3xl font-bold text-foreground mb-1">Saved Properties</h1>
               <p className="text-muted-foreground text-sm">
-                {properties.length} bookmark{properties.length === 1 ? '' : 's'} saved to your account
+                {pagination.total} bookmark{pagination.total === 1 ? '' : 's'} saved to your account
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={loadFavourites} disabled={isLoading} className="hidden sm:flex">
@@ -80,7 +117,17 @@ export default function TenantFavouritesPage() {
             </Button>
           </div>
 
-        {properties.length === 0 ? (
+        {fetchError ? (
+          <Card className="border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
+              <p className="font-medium text-foreground mb-3">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={loadFavourites}>
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        ) : properties.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
               <Heart className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -97,19 +144,53 @@ export default function TenantFavouritesPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {properties.map((property) => (
-              <PropertyCard
-                key={property.id}
-                property={property}
-                onToggleFavourite={() => handleRemoveFavourite(property.id)}
-                isFavourited={true}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {properties.map((property) => (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                  onToggleFavourite={() => handleRemoveFavourite(property.id)}
+                  isFavourited={true}
+                />
+              ))}
+            </div>
+            <Pagination
+              page={pagination.page || page}
+              totalPages={pagination.totalPages}
+              total={pagination.total}
+              limit={limit}
+              onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+              onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+              pageSizeOptions={[...FAVOURITE_PAGE_SIZES]}
+              itemLabel="saved properties"
+              isLoading={isLoading}
+              scrollTargetRef={resultsTopRef}
+              ariaLabel="Saved properties pagination"
+            />
+          </>
         )}
       </div>
     </PageLayout>
     </TenantRoute>
+  );
+}
+
+export default function TenantFavouritesPage() {
+  return (
+    <Suspense fallback={
+      <TenantRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton variant="text" className="h-9 w-48 mb-6" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} />)}
+            </div>
+          </div>
+        </PageLayout>
+      </TenantRoute>
+    }>
+      <TenantFavouritesContent />
+    </Suspense>
   );
 }

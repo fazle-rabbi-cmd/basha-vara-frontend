@@ -440,7 +440,106 @@ describe('api-client endpoint coverage', () => {
     expectCall('/me/visits');
 
     await apiClient.visits.getLandlordVisits();
-    expectCall('/landlord/visits');
+    expectCall('/landlord/visits?page=1&pageSize=25');
+
+    clearCache();
+    (global.fetch as any).mockResolvedValueOnce(mockFetchResponse({
+      data: [{
+        id: 'v1',
+        tenantId: 'tenant-1',
+        requestedDate: '2026-01-01',
+        requestedTime: '10:00',
+        status: 'REQUESTED',
+        tenant: {
+          id: 'tenant-1',
+          fullName: 'Tenant One',
+          email: 'tenant@example.com',
+          phone: '01700000000',
+          tenantProfile: {
+            occupation: 'Teacher',
+            householdSize: 3,
+            hasPets: true,
+            petType: 'CAT',
+            smokingStatus: 'NON_SMOKER',
+            budgetMin: '20000',
+            budgetMax: '35000',
+            religion: 'Private',
+            nationality: 'Private',
+          },
+        },
+      }],
+      total: 1,
+      page: 1,
+      limit: 25,
+      pageSize: 25,
+      totalPages: 1,
+    }));
+    const landlordVisitsRes = await apiClient.visits.getLandlordVisits();
+    const [landlordVisit] = landlordVisitsRes.data as any[];
+    expect(landlordVisitsRes).toMatchObject({ total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1 });
+    expect(landlordVisit.tenant.tenantInfo).toMatchObject({
+      occupation: 'Teacher',
+      householdSize: 3,
+      hasPets: true,
+      petType: 'CAT',
+      smokingStatus: 'NON_SMOKER',
+      budgetMin: 20000,
+      budgetMax: 35000,
+      fullProfileShared: false,
+    });
+    expect(landlordVisit.tenant.tenantInfo.religion).toBeUndefined();
+    expect(landlordVisit.tenant.tenantInfo.nationality).toBeUndefined();
+    expect((landlordVisit as any).tenantEmail).toBeUndefined();
+    expect((landlordVisit as any).tenantPhone).toBeUndefined();
+
+    clearCache();
+    (global.fetch as any).mockResolvedValueOnce(mockFetchResponse([{
+      id: 'v2',
+      tenantId: 'tenant-2',
+      requestedDate: '2026-01-02',
+      requestedTime: '11:00',
+      status: 'REQUESTED',
+      tenant: {
+        id: 'tenant-2',
+        fullName: 'Tenant Two',
+        tenantProfile: {
+          shareProfileWithVisitLandlords: true,
+          fullProfileShared: true,
+          occupation: 'Teacher',
+          maritalStatus: 'MARRIED',
+          householdSize: 3,
+          hasChildren: true,
+          childrenCount: 1,
+          youngestChildAge: 4,
+          oldestChildAge: 4,
+          hasPets: true,
+          petType: 'CAT',
+          smokingStatus: 'NON_SMOKER',
+          returnTimePreference: '22:30',
+          gender: 'OTHER',
+          religion: 'Private',
+          nationality: 'Private',
+          budgetMin: '20000',
+          budgetMax: '35000',
+          bio: 'Looking for a quiet apartment.',
+          homeDistrict: 'Feni',
+        },
+      },
+    }]));
+    const { data: [fullProfileVisit] } = await apiClient.visits.getLandlordVisits();
+    expect((fullProfileVisit as any).tenant.tenantInfo).toMatchObject({
+      fullProfileShared: true,
+      maritalStatus: 'MARRIED',
+      hasChildren: true,
+      childrenCount: 1,
+      youngestChildAge: 4,
+      oldestChildAge: 4,
+      returnTimePreference: '22:30',
+      gender: 'OTHER',
+      religion: 'Private',
+      nationality: 'Private',
+      homeDistrict: 'Feni',
+    });
 
     await apiClient.visits.updateStatus('v1', 'accepted');
     expectCall('/visits/v1/status', 'PATCH');
@@ -470,7 +569,23 @@ describe('api-client endpoint coverage', () => {
     expectCall('/me/applications');
 
     await apiClient.applications.getLandlordApplications('p1');
-    expectCall('/landlord/applications?propertyId=p1');
+    expectCall('/landlord/applications?page=1&pageSize=25&propertyId=p1');
+
+    const paginatedApps = await apiClient.applications.getLandlordApplications({
+      propertyId: 'p1',
+      page: 2,
+      limit: 10,
+      status: 'shortlisted',
+      search: 'gulshan',
+    });
+    const [appUrl] = (global.fetch as any).mock.calls.at(-1);
+    expect(appUrl).toContain('/landlord/applications?');
+    expect(appUrl).toContain('page=2');
+    expect(appUrl).toContain('pageSize=10');
+    expect(appUrl).toContain('propertyId=p1');
+    expect(appUrl).toContain('status=shortlisted');
+    expect(appUrl).toContain('search=gulshan');
+    expect(paginatedApps).toHaveProperty('totalPages');
 
     await apiClient.applications.updateStatus('a1', 'accepted');
     expectCall('/applications/a1/status', 'PATCH');
@@ -647,20 +762,55 @@ describe('api-client endpoint coverage', () => {
     await apiClient.admin.getMetrics();
     expectCall('/admin/metrics');
 
-    (global.fetch as any).mockResolvedValue(mockFetchResponse([]));
-    await apiClient.admin.getProperties({ search: 'test', status: 'available' });
+    (global.fetch as any).mockResolvedValue(mockFetchResponse({
+      data: [],
+      total: 42,
+      page: 2,
+      limit: 10,
+      pageSize: 10,
+      totalPages: 5,
+      hasNextPage: true,
+      hasPreviousPage: true,
+    }));
+    const adminProps = await apiClient.admin.getProperties({
+      search: 'test',
+      status: 'available',
+      propertyType: 'apartment',
+      page: 2,
+      limit: 10,
+    });
     const [purl] = (global.fetch as any).mock.calls.at(-1);
     expect(purl).toContain('/admin/properties?');
     expect(purl).toContain('search=test');
     expect(purl).toContain('status=PUBLISHED');
+    expect(purl).toContain('propertyType=APARTMENT');
+    expect(purl).toContain('page=2');
+    expect(purl).toContain('limit=10');
+    expect(adminProps).toMatchObject({
+      total: 42,
+      page: 2,
+      limit: 10,
+      totalPages: 5,
+      hasNextPage: true,
+      hasPreviousPage: true,
+    });
 
     await apiClient.admin.updatePropertyStatus('p1', 'paused');
     expectCall('/admin/properties/p1/status', 'PATCH');
 
-    await apiClient.admin.getUsers({ search: 'x', role: 'tenant', status: 'active' });
+    const adminUsers = await apiClient.admin.getUsers({
+      search: 'x',
+      role: 'tenant',
+      status: 'active',
+      page: 3,
+      limit: 20,
+    });
     const [uurl] = (global.fetch as any).mock.calls.at(-1);
     expect(uurl).toContain('/admin/users?');
     expect(uurl).toContain('role=TENANT');
+    expect(uurl).toContain('page=3');
+    expect(uurl).toContain('limit=20');
+    expect(adminUsers.total).toBe(42);
 
     await apiClient.admin.updateUserStatus('u1', 'SUSPENDED');
     expectCall('/admin/users/u1/status', 'PATCH');

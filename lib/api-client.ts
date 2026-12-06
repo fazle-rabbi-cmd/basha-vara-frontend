@@ -6,12 +6,14 @@ import {
   VisitRequest,
   VisitStatus,
   RentalApplication,
+  Notification as AppNotification,
   Amenity,
   PropertySearchParams,
   PaginatedResponse,
   LoginCredentials,
   RegisterData,
 } from '@/types';
+import { normalizePaginatedResponse } from '@/lib/pagination';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -22,6 +24,27 @@ const API_BASE_URL =
 const cache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_DURATION = 2 * 60 * 1000;
 const pendingRequests = new Map<string, Promise<any>>();
+
+export interface LandlordVisitQuery {
+  page?: number;
+  limit?: number;
+  pageSize?: number;
+  search?: string;
+  status?: 'pending' | 'accepted' | 'declined' | 'completed' | 'cancelled' | 'expired';
+  propertyId?: string;
+}
+
+export interface LandlordVisitRecord extends Omit<VisitRequest, 'landlordId' | 'property'> {
+  landlordId?: string;
+  propertyTitle?: string;
+  property?: Property | Pick<Property, 'id' | 'title' | 'area' | 'city' | 'photos'>;
+  tenant?: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    tenantInfo?: Record<string, unknown>;
+  };
+}
 
 class ApiError extends Error {
   statusCode: number;
@@ -594,7 +617,10 @@ export const apiClient = {
       )) || [];
     },
 
-    getAll: async (params?: PropertySearchParams): Promise<PaginatedResponse<Property>> => {
+    getAll: async (
+      params?: PropertySearchParams,
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<Property>> => {
       const query = new URLSearchParams();
 
       if (params?.searchQuery) query.append('search', params.searchQuery);
@@ -621,18 +647,15 @@ export const apiClient = {
 
       const queryString = query.toString();
       const endpoint = `/properties${queryString ? `?${queryString}` : ''}`;
-      const res = await fetchJson<{ data: any[]; total: number; page: number; limit: number; totalPages: number }>(endpoint);
+      const res = await fetchJson<any>(endpoint, { signal: requestOptions?.signal });
 
-      return {
-        data: (res.data || []).map(normalizeProperty),
-        total: res.total || 0,
-        page: res.page || 1,
-        limit: res.limit || 12,
-        totalPages: res.totalPages || 1,
-      };
+      return normalizePaginatedResponse(res, params?.limit ?? 12, normalizeProperty, params?.page ?? 1);
     },
 
-    getCompatible: async (params?: PropertySearchParams): Promise<PaginatedResponse<Property>> => {
+    getCompatible: async (
+      params?: PropertySearchParams,
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<Property>> => {
       const query = new URLSearchParams();
 
       if (params?.searchQuery) query.append('search', params.searchQuery);
@@ -659,15 +682,9 @@ export const apiClient = {
 
       const queryString = query.toString();
       const endpoint = `/properties/compatible${queryString ? `?${queryString}` : ''}`;
-      const res = await fetchJson<{ data: any[]; total: number; page: number; limit: number; totalPages: number }>(endpoint);
+      const res = await fetchJson<any>(endpoint, { signal: requestOptions?.signal });
 
-      return {
-        data: (res.data || []).map(normalizeProperty),
-        total: res.total || 0,
-        page: res.page || 1,
-        limit: res.limit || 12,
-        totalPages: res.totalPages || 1,
-      };
+      return normalizePaginatedResponse(res, params?.limit ?? 12, normalizeProperty, params?.page ?? 1);
     },
 
     getById: async (id: string): Promise<Property & { isFavourited?: boolean }> => {
@@ -678,10 +695,21 @@ export const apiClient = {
       };
     },
 
-    getMyProperties: async (status?: ListingStatus): Promise<Property[]> => {
-      const query = status ? `?status=${denormalizeListingStatus(status)}` : '';
-      const data = await fetchJson<any[]>(`/properties/landlord/mine${query}`);
-      return (data || []).map(normalizeProperty);
+    getMyProperties: async (
+      params?: ListingStatus | { status?: ListingStatus; search?: string; page?: number; limit?: number },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<Property>> => {
+      const normalized = typeof params === 'string' ? { status: params } : params;
+      const query = new URLSearchParams();
+      if (normalized?.status) query.set('status', denormalizeListingStatus(normalized.status));
+      if (normalized?.search?.trim()) query.set('search', normalized.search.trim());
+      if (normalized?.page) query.set('page', String(normalized.page));
+      if (normalized?.limit) query.set('limit', String(normalized.limit));
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/properties/landlord/mine${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(res, normalized?.limit ?? 12, normalizeProperty, normalized?.page ?? 1);
     },
 
     getAmenities: async (): Promise<Amenity[]> => {
@@ -839,9 +867,23 @@ export const apiClient = {
 
   // Favourites
   favourites: {
-    getMyFavourites: async (): Promise<Property[]> => {
-      const res = await fetchJson<any[]>('/me/favourites');
-      return (res || []).map((f) => normalizeProperty(f.property));
+    getMyFavourites: async (
+      params?: { page?: number; limit?: number },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<Property>> => {
+      const query = new URLSearchParams();
+      if (params?.page) query.set('page', String(params.page));
+      if (params?.limit) query.set('limit', String(params.limit));
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/me/favourites${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(
+        res,
+        params?.limit ?? 12,
+        (f) => normalizeProperty(f.property ?? f),
+        params?.page ?? 1,
+      );
     },
 
     add: async (propertyId: string) => {
@@ -869,27 +911,116 @@ export const apiClient = {
       });
     },
 
-    getMyVisits: async (): Promise<VisitRequest[]> => {
-      const res = await fetchJson<any[]>('/me/visits');
-      return (res || []).map((v) => {
-        // Normalize backend status to frontend status
-        let normalizedStatus = v.status?.toLowerCase() || 'pending';
-        if (normalizedStatus === 'requested') normalizedStatus = 'pending';
-        if (normalizedStatus === 'confirmed') normalizedStatus = 'accepted';
-        if (normalizedStatus === 'reschedule_proposed') normalizedStatus = 'pending';
+    getMyVisits: async (
+      params?: { page?: number; limit?: number; status?: string; search?: string },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<VisitRequest>> => {
+      const query = new URLSearchParams();
+      if (params?.page) query.set('page', String(params.page));
+      if (params?.limit) query.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'all') query.set('status', params.status);
+      if (params?.search?.trim()) query.set('search', params.search.trim());
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/me/visits${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
 
-        return {
+      return normalizePaginatedResponse(
+        res,
+        params?.limit ?? 12,
+        (v): VisitRequest => {
+          let normalizedStatus = v.status?.toLowerCase() || 'pending';
+          if (normalizedStatus === 'requested') normalizedStatus = 'pending';
+          if (normalizedStatus === 'confirmed') normalizedStatus = 'accepted';
+          if (normalizedStatus === 'reschedule_proposed') normalizedStatus = 'pending';
+
+          return {
+            id: v.id,
+            propertyId: v.propertyId,
+            tenantId: v.tenantId,
+            landlordId: v.property?.landlord?.id || v.property?.landlordId || '',
+            requestedDate: new Date(v.requestedDate),
+            requestedTime: v.requestedTime,
+            status: normalizedStatus as VisitStatus,
+            visitType: v.visitType,
+            message: v.message,
+            guestCount: v.guestCount,
+            contactPhone: v.contactPhone,
+            notes: v.message,
+            tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
+            tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
+            tenantOtp: v.tenantOtp || undefined,
+            landlordOtp: v.landlordOtp || undefined,
+            landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
+            tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
+            visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
+            property: v.property ? normalizeProperty(v.property) : undefined,
+            createdAt: new Date(v.createdAt),
+            updatedAt: new Date(v.updatedAt),
+          };
+        },
+        params?.page ?? 1,
+      );
+    },
+
+    getLandlordVisits: async (
+      params: LandlordVisitQuery = {},
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<LandlordVisitRecord>> => {
+      const requestedLimit = params.limit ?? params.pageSize ?? 25;
+      const query = new URLSearchParams({
+        page: String(params.page ?? 1),
+        pageSize: String(requestedLimit),
+      });
+      if (params.search?.trim()) query.set('search', params.search.trim());
+      if (params.status) query.set('status', params.status);
+      if (params.propertyId) query.set('propertyId', params.propertyId);
+
+      const res = await fetchJson<any>(`/landlord/visits?${query.toString()}`, {
+        signal: requestOptions?.signal,
+      });
+
+      return normalizePaginatedResponse(
+        res,
+        requestedLimit,
+        (v): LandlordVisitRecord => ({
           id: v.id,
           propertyId: v.propertyId,
           tenantId: v.tenantId,
-          landlordId: v.property?.landlord?.id || '',
+          landlordId: v.property?.landlordId || '',
+          tenant: v.tenant ? {
+            id: v.tenant.id,
+            name: v.tenant.fullName || 'Prospective Tenant',
+            avatarUrl: v.tenant.avatarUrl || undefined,
+            tenantInfo: v.tenant.tenantProfile ? {
+              occupation: v.tenant.tenantProfile.occupation || undefined,
+              householdSize: v.tenant.tenantProfile.householdSize || undefined,
+              hasPets: v.tenant.tenantProfile.hasPets,
+              petType: v.tenant.tenantProfile.petType || undefined,
+              smokingStatus: v.tenant.tenantProfile.smokingStatus || undefined,
+              budgetMin: v.tenant.tenantProfile.budgetMin != null ? Number(v.tenant.tenantProfile.budgetMin) : undefined,
+              budgetMax: v.tenant.tenantProfile.budgetMax != null ? Number(v.tenant.tenantProfile.budgetMax) : undefined,
+              bio: v.tenant.tenantProfile.bio || undefined,
+              fullProfileShared: v.tenant.tenantProfile.fullProfileShared === true,
+              maritalStatus: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.maritalStatus || undefined : undefined,
+              hasChildren: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.hasChildren : undefined,
+              childrenCount: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.childrenCount ?? undefined : undefined,
+              youngestChildAge: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.youngestChildAge ?? undefined : undefined,
+              oldestChildAge: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.oldestChildAge ?? undefined : undefined,
+              returnTimePreference: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.returnTimePreference || undefined : undefined,
+              gender: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.gender || undefined : undefined,
+              religion: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.religion || undefined : undefined,
+              nationality: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.nationality || undefined : undefined,
+              homeDistrict: v.tenant.tenantProfile.fullProfileShared === true ? v.tenant.tenantProfile.homeDistrict || undefined : undefined,
+            } : undefined,
+          } : undefined,
+          propertyTitle: v.property?.title || 'Rental Property',
+          property: v.property ? normalizeProperty(v.property) : undefined,
           requestedDate: new Date(v.requestedDate),
           requestedTime: v.requestedTime,
-          status: normalizedStatus as VisitStatus,
+          status: v.status?.toLowerCase() || 'pending',
           visitType: v.visitType,
-          message: v.message,
           guestCount: v.guestCount,
-          contactPhone: v.contactPhone,
           notes: v.message,
           tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
           tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
@@ -900,35 +1031,9 @@ export const apiClient = {
           visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
           createdAt: new Date(v.createdAt),
           updatedAt: new Date(v.updatedAt),
-        };
-      });
-    },
-
-    getLandlordVisits: async (): Promise<any[]> => {
-      const res = await fetchJson<any[]>('/landlord/visits');
-      return (res || []).map((v) => ({
-        id: v.id,
-        propertyId: v.propertyId,
-        tenantId: v.tenantId,
-        tenantName: v.tenant?.fullName || 'Prospective Tenant',
-        tenantEmail: v.tenant?.email,
-        tenantPhone: v.tenant?.phone,
-        propertyTitle: v.property?.title || 'Rental Property',
-        requestedDate: new Date(v.requestedDate),
-        requestedTime: v.requestedTime,
-        status: v.status?.toLowerCase() || 'pending',
-        visitType: v.visitType,
-        guestCount: v.guestCount,
-        notes: v.message,
-        tokenHoldAmount: v.tokenHoldAmount ? Number(v.tokenHoldAmount) : undefined,
-        tokenHoldExpiresAt: v.tokenHoldExpiresAt ? new Date(v.tokenHoldExpiresAt) : undefined,
-        tenantOtp: v.tenantOtp || undefined,
-        landlordOtp: v.landlordOtp || undefined,
-        landlordOtpVerifiedAt: v.landlordOtpVerifiedAt ? new Date(v.landlordOtpVerifiedAt) : undefined,
-        tenantOtpVerifiedAt: v.tenantOtpVerifiedAt ? new Date(v.tenantOtpVerifiedAt) : undefined,
-        visitVerifiedAt: v.visitVerifiedAt ? new Date(v.visitVerifiedAt) : undefined,
-        createdAt: new Date(v.createdAt),
-      }));
+        }),
+        params.page ?? 1,
+      );
     },
 
     updateStatus: async (visitId: string, status: string) => {
@@ -988,44 +1093,85 @@ export const apiClient = {
       });
     },
 
-    getMyApplications: async (): Promise<RentalApplication[]> => {
-      const res = await fetchJson<any[]>('/me/applications');
-      return (res || []).map((app) => ({
-        id: app.id,
-        propertyId: app.propertyId,
-        tenantId: app.tenantId,
-        landlordId: app.property?.landlord?.id || '',
-        status: app.status?.toLowerCase() || 'pending',
-        coverNote: app.coverNote,
-        coverLetter: app.coverNote,
-        moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
-        proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
-        verifiedVisitId: app.verifiedVisitId,
-        createdAt: new Date(app.createdAt),
-        updatedAt: new Date(app.updatedAt),
-      }));
+    getMyApplications: async (
+      params?: { page?: number; limit?: number; status?: string; search?: string },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<RentalApplication>> => {
+      const query = new URLSearchParams();
+      if (params?.page) query.set('page', String(params.page));
+      if (params?.limit) query.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'all') query.set('status', params.status);
+      if (params?.search?.trim()) query.set('search', params.search.trim());
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/me/applications${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(
+        res,
+        params?.limit ?? 12,
+        (app): RentalApplication => ({
+          id: app.id,
+          propertyId: app.propertyId,
+          tenantId: app.tenantId,
+          landlordId: app.property?.landlord?.id || app.property?.landlordId || '',
+          status: app.status?.toLowerCase() || 'pending',
+          coverNote: app.coverNote,
+          coverLetter: app.coverNote,
+          moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
+          proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
+          verifiedVisitId: app.verifiedVisitId,
+          property: app.property ? normalizeProperty(app.property) : undefined,
+          createdAt: new Date(app.createdAt),
+          updatedAt: new Date(app.updatedAt),
+        }),
+        params?.page ?? 1,
+      );
     },
 
-    getLandlordApplications: async (propertyId?: string): Promise<any[]> => {
-      const query = propertyId ? `?propertyId=${propertyId}` : '';
-      const res = await fetchJson<any[]>(`/landlord/applications${query}`);
-      return (res || []).map((app) => ({
-        id: app.id,
-        propertyId: app.propertyId,
-        tenantId: app.tenantId,
-        tenantName: app.tenant?.fullName || 'Applicant',
-        tenantEmail: app.tenant?.email,
-        tenantPhone: app.tenant?.phone,
-        tenantOccupation: app.tenant?.tenantProfile?.occupation,
-        propertyTitle: app.property?.title || 'Rental Property',
-        status: app.status?.toLowerCase() || 'pending',
-        coverLetter: app.coverNote,
-        coverNote: app.coverNote,
-        moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
-        proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
-        verifiedVisitId: app.verifiedVisitId,
-        createdAt: new Date(app.createdAt),
-      }));
+    getLandlordApplications: async (
+      params:
+        | string
+        | { propertyId?: string; page?: number; pageSize?: number; limit?: number; search?: string; status?: string } = {},
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<any>> => {
+      const normalized = typeof params === 'string' ? { propertyId: params } : params;
+      const requestedLimit = normalized.limit ?? normalized.pageSize ?? 25;
+      const query = new URLSearchParams({
+        page: String(normalized.page ?? 1),
+        pageSize: String(requestedLimit),
+      });
+      if (normalized.propertyId) query.set('propertyId', normalized.propertyId);
+      if (normalized.search?.trim()) query.set('search', normalized.search.trim());
+      if (normalized.status && normalized.status !== 'all') query.set('status', normalized.status);
+      const res = await fetchJson<any>(`/landlord/applications?${query.toString()}`, {
+        signal: requestOptions?.signal,
+      });
+
+      return normalizePaginatedResponse(
+        res,
+        requestedLimit,
+        (app: any) => ({
+          id: app.id,
+          propertyId: app.propertyId,
+          tenantId: app.tenantId,
+          tenantName: app.tenant?.fullName || 'Applicant',
+          tenantEmail: app.tenant?.email,
+          tenantPhone: app.tenant?.phone,
+          tenantOccupation: app.tenant?.tenantProfile?.occupation,
+          tenantAvatarUrl: app.tenant?.avatarUrl,
+          tenantProfile: app.tenant?.tenantProfile,
+          propertyTitle: app.property?.title || 'Rental Property',
+          property: app.property ? normalizeProperty(app.property) : undefined,
+          status: app.status?.toLowerCase() || 'pending',
+          coverLetter: app.coverNote,
+          coverNote: app.coverNote,
+          moveInDate: app.moveInDate ? new Date(app.moveInDate) : undefined,
+          proposedRent: app.proposedRent ? Number(app.proposedRent) : undefined,
+          verifiedVisitId: app.verifiedVisitId,
+          createdAt: new Date(app.createdAt),
+        }),
+        normalized.page ?? 1,
+      );
     },
 
     updateStatus: async (applicationId: string, status: string) => {
@@ -1080,18 +1226,34 @@ export const apiClient = {
 
   // Notifications
   notifications: {
-    getNotifications: async (unreadOnly = false): Promise<any[]> => {
-      const query = unreadOnly ? '?unreadOnly=true' : '';
-      const res = await fetchJson<any[]>(`/notifications${query}`);
-      return (res || []).map((n) => ({
-        id: n.id,
-        type: n.type?.toLowerCase() || 'system',
-        title: n.title,
-        message: n.message,
-        data: n.data,
-        isRead: n.isRead,
-        createdAt: new Date(n.createdAt),
-      }));
+    getNotifications: async (
+      params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<AppNotification>> => {
+      const normalized = typeof params === 'boolean' ? { unreadOnly: params } : params;
+      const query = new URLSearchParams();
+      if (normalized?.unreadOnly) query.set('unreadOnly', 'true');
+      if (normalized?.category && normalized.category !== 'all') query.set('category', normalized.category);
+      if (normalized?.page) query.set('page', String(normalized.page));
+      if (normalized?.limit) query.set('limit', String(normalized.limit));
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/notifications${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(
+        res,
+        normalized?.limit ?? 20,
+        (n): AppNotification => ({
+          id: n.id,
+          type: (n.type?.toLowerCase() || 'system') as AppNotification['type'],
+          title: n.title,
+          message: n.message,
+          data: n.data,
+          isRead: n.isRead,
+          createdAt: new Date(n.createdAt),
+        }),
+        normalized?.page ?? 1,
+      );
     },
 
     getUnreadCount: async (): Promise<number> => {
@@ -1292,8 +1454,20 @@ export const apiClient = {
       });
     },
 
-    getRentPayments: async () => {
-      return fetchJson<any[]>('/rent-ledger/rent-payments');
+    getRentPayments: async (
+      params?: { page?: number; limit?: number; status?: string; propertyId?: string },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<any>> => {
+      const query = new URLSearchParams();
+      if (params?.page) query.set('page', String(params.page));
+      if (params?.limit) query.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'all') query.set('status', params.status.toUpperCase());
+      if (params?.propertyId) query.set('propertyId', params.propertyId);
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/rent-ledger/rent-payments${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(res, params?.limit ?? 20, (item) => item, params?.page ?? 1);
     },
 
     getRentPaymentById: async (id: string) => {
@@ -1336,8 +1510,21 @@ export const apiClient = {
       });
     },
 
-    getUtilityCharges: async () => {
-      return fetchJson<any[]>('/rent-ledger/utility-charges');
+    getUtilityCharges: async (
+      params?: { page?: number; limit?: number; status?: string; propertyId?: string; chargeType?: string },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<any>> => {
+      const query = new URLSearchParams();
+      if (params?.page) query.set('page', String(params.page));
+      if (params?.limit) query.set('limit', String(params.limit));
+      if (params?.status && params.status !== 'all') query.set('status', params.status.toUpperCase());
+      if (params?.propertyId) query.set('propertyId', params.propertyId);
+      if (params?.chargeType && params.chargeType !== 'all') query.set('chargeType', params.chargeType.toUpperCase());
+      const qs = query.toString();
+      const res = await fetchJson<any>(`/rent-ledger/utility-charges${qs ? `?${qs}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(res, params?.limit ?? 20, (item) => item, params?.page ?? 1);
     },
 
     getUtilityChargeById: async (id: string) => {
@@ -1395,15 +1582,25 @@ export const apiClient = {
       }>('/admin/metrics');
     },
 
-    getProperties: async (params?: { search?: string; status?: string }): Promise<Property[]> => {
+    getProperties: async (
+      params?: { search?: string; status?: string; propertyType?: string; page?: number; limit?: number },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<Property>> => {
       const query = new URLSearchParams();
       if (params?.search) query.append('search', params.search);
       if (params?.status && params.status !== 'all') {
         query.append('status', denormalizeListingStatus(params.status as ListingStatus));
       }
+      if (params?.propertyType && params.propertyType !== 'all') {
+        query.append('propertyType', params.propertyType.toUpperCase());
+      }
+      if (params?.page) query.append('page', String(params.page));
+      if (params?.limit) query.append('limit', String(params.limit));
       const q = query.toString();
-      const res = await fetchJson<any[]>(`/admin/properties${q ? `?${q}` : ''}`);
-      return (res || []).map(normalizeProperty);
+      const res = await fetchJson<any>(`/admin/properties${q ? `?${q}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(res, params?.limit ?? 20, normalizeProperty, params?.page ?? 1);
     },
 
     updatePropertyStatus: async (id: string, status: ListingStatus) => {
@@ -1413,14 +1610,21 @@ export const apiClient = {
       });
     },
 
-    getUsers: async (params?: { search?: string; role?: string; status?: string }): Promise<User[]> => {
+    getUsers: async (
+      params?: { search?: string; role?: string; status?: string; page?: number; limit?: number },
+      requestOptions?: { signal?: AbortSignal },
+    ): Promise<PaginatedResponse<User>> => {
       const query = new URLSearchParams();
       if (params?.search) query.append('search', params.search);
       if (params?.role && params.role !== 'all') query.append('role', params.role.toUpperCase());
       if (params?.status && params.status !== 'all') query.append('status', params.status.toUpperCase());
+      if (params?.page) query.append('page', String(params.page));
+      if (params?.limit) query.append('limit', String(params.limit));
       const q = query.toString();
-      const res = await fetchJson<any[]>(`/admin/users${q ? `?${q}` : ''}`);
-      return (res || []).map(normalizeUser);
+      const res = await fetchJson<any>(`/admin/users${q ? `?${q}` : ''}`, {
+        signal: requestOptions?.signal,
+      });
+      return normalizePaginatedResponse(res, params?.limit ?? 20, normalizeUser, params?.page ?? 1);
     },
 
     updateUserStatus: async (id: string, status: 'ACTIVE' | 'SUSPENDED') => {

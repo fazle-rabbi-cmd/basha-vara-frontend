@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/ui/pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,19 +14,39 @@ import { Calendar, TrendingUp, AlertCircle, Plus, Edit, Trash2 } from 'lucide-re
 import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/components/shared/toast';
 import { useAuth } from '@/features/auth/auth-context';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
 interface RentLedgerDashboardProps {
   onSuccess?: () => void;
 }
 
+const LEDGER_PAGE_SIZES = [10, 20, 50] as const;
+
 export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 20,
+    allowedLimits: LEDGER_PAGE_SIZES,
+  });
+
+  const activeTab: 'rent' | 'utilities' =
+    searchParams.get('tab') === 'utilities' ? 'utilities' : 'rent';
+  const statusFilter = searchParams.get('status') || 'all';
+
   const [summary, setSummary] = useState<any>(null);
   const [rentPayments, setRentPayments] = useState<any[]>([]);
   const [utilityCharges, setUtilityCharges] = useState<any[]>([]);
+  const [rentPagination, setRentPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [utilityPagination, setUtilityPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'rent' | 'utilities'>('rent');
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Dialog states
   const [rentPaymentDialogOpen, setRentPaymentDialogOpen] = useState(false);
@@ -55,29 +76,66 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
     notes: '',
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (!user?.id) return;
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
-      const [summaryData, payments, charges] = await Promise.all([
+      const [summaryData, paymentsRes, chargesRes] = await Promise.all([
         apiClient.rentLedger.getSummary(),
-        apiClient.rentLedger.getRentPayments(),
-        apiClient.rentLedger.getUtilityCharges(),
+        apiClient.rentLedger.getRentPayments(
+          {
+            page: activeTab === 'rent' ? page : 1,
+            limit,
+            status: statusFilter === 'all' ? undefined : statusFilter,
+          },
+          { signal: req.signal },
+        ),
+        apiClient.rentLedger.getUtilityCharges(
+          {
+            page: activeTab === 'utilities' ? page : 1,
+            limit,
+            status: statusFilter === 'all' ? undefined : statusFilter,
+          },
+          { signal: req.signal },
+        ),
       ]);
+      if (!req.isCurrent()) return;
       setSummary(summaryData);
-      setRentPayments(payments);
-      setUtilityCharges(charges);
-    } catch (error) {
+      setRentPayments(paymentsRes.data);
+      setRentPagination({
+        page: paymentsRes.page,
+        limit: paymentsRes.limit,
+        total: paymentsRes.total,
+        totalPages: paymentsRes.totalPages,
+      });
+      setUtilityCharges(chargesRes.data);
+      setUtilityPagination({
+        page: chargesRes.page,
+        limit: chargesRes.limit,
+        total: chargesRes.total,
+        totalPages: chargesRes.totalPages,
+      });
+      setHasLoadedOnce(true);
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || !req.isCurrent()) return;
+      const msg = error instanceof Error ? error.message : 'Failed to load ledger data';
+      setFetchError(msg);
       showToast('error', 'Failed to load ledger data');
+      setHasLoadedOnce(true);
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [user?.id, beginRequest, activeTab, page, limit, statusFilter, showToast]);
 
   useEffect(() => {
     if (user?.id) {
       loadData();
     }
-  }, [user?.id]);
+  }, [user?.id, loadData]);
 
   const handleCreateRentPayment = async () => {
     try {
@@ -167,7 +225,7 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -242,21 +300,48 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
         </Card>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2">
-        <Button
-          variant={activeTab === 'rent' ? 'default' : 'outline'}
-          onClick={() => setActiveTab('rent')}
-        >
-          Rent Payments
-        </Button>
-        <Button
-          variant={activeTab === 'utilities' ? 'default' : 'outline'}
-          onClick={() => setActiveTab('utilities')}
-        >
-          Utility Charges
-        </Button>
+      {/* Tabs & Status Filter */}
+      <div ref={resultsTopRef} className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <Button
+            variant={activeTab === 'rent' ? 'default' : 'outline'}
+            onClick={() => updateQueryParams({ tab: undefined, page: 1 })}
+          >
+            Rent Payments
+          </Button>
+          <Button
+            variant={activeTab === 'utilities' ? 'default' : 'outline'}
+            onClick={() => updateQueryParams({ tab: 'utilities', page: 1 })}
+          >
+            Utility Charges
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(['all', 'PENDING', 'PAID', 'OVERDUE'] as const).map((status) => (
+            <Button
+              key={status}
+              type="button"
+              size="sm"
+              variant={statusFilter === status ? 'default' : 'outline'}
+              onClick={() => updateQueryParams({ status: status === 'all' ? undefined : status, page: 1 })}
+            >
+              {status === 'all' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
+            </Button>
+          ))}
+        </div>
       </div>
+
+      {fetchError && (
+        <Card className="border-destructive/30">
+          <CardContent className="p-6 text-center">
+            <AlertCircle className="h-8 w-8 text-destructive mx-auto mb-2" />
+            <p className="font-medium text-foreground mb-3">{fetchError}</p>
+            <Button variant="outline" size="sm" onClick={loadData}>
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Rent Payments Tab */}
       {activeTab === 'rent' && (
@@ -319,6 +404,19 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
               ))
             )}
           </div>
+          <Pagination
+            page={rentPagination.page || page}
+            totalPages={rentPagination.totalPages}
+            total={rentPagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...LEDGER_PAGE_SIZES]}
+            itemLabel="rent payments"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Rent payments pagination"
+          />
         </div>
       )}
 
@@ -384,6 +482,19 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
               ))
             )}
           </div>
+          <Pagination
+            page={utilityPagination.page || page}
+            totalPages={utilityPagination.totalPages}
+            total={utilityPagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...LEDGER_PAGE_SIZES]}
+            itemLabel="utility charges"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Utility charges pagination"
+          />
         </div>
       )}
 

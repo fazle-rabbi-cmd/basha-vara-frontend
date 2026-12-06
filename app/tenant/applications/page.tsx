@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FileText, MapPin, Calendar, DollarSign, ImageOff, Upload, X, MessageSquare, CreditCard, FileSignature, Pencil, CheckCircle2, Award, Sparkles } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Pagination } from '@/components/ui/pagination';
+import { FileText, MapPin, Calendar, DollarSign, ImageOff, Upload, X, MessageSquare, CreditCard, FileSignature, Pencil, CheckCircle2, Award, Sparkles, Search, AlertCircle } from 'lucide-react';
 import { ApplicationPipelineStepper } from '@/components/features/application-pipeline-stepper';
 import { PaymentDialog } from '@/components/features/payment/payment-dialog';
 import { LeaseAgreementDialog } from '@/components/features/lease-agreement/lease-agreement-dialog';
@@ -17,24 +19,43 @@ import { useApplications } from '@/features/applications/application-service';
 import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { RentalApplication, Property } from '@/types';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { TenantRoute } from '@/features/auth/protected-route';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
-export default function TenantApplicationsPage() {
+const TENANT_APP_PAGE_SIZES = [10, 20, 50] as const;
+
+function TenantApplicationsContent() {
   const { user } = useAuth();
-  const { applications, fetchApplications, cancelApplication } = useApplications(user?.id || '', 'tenant');
+  const searchParams = useSearchParams();
+  const { cancelApplication } = useApplications(user?.id || '', 'tenant');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 10,
+    allowedLimits: TENANT_APP_PAGE_SIZES,
+  });
+
+  const statusFilter = searchParams.get('status') || 'all';
+  const searchQuery = searchParams.get('search') || '';
+
   const [applicationDetails, setApplicationDetails] = useState<Array<RentalApplication & { property?: Property & { landlord?: any } }>>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [appToCancel, setAppToCancel] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
-  const hasLoadedRef = useRef(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [leaseAgreementDialogOpen, setLeaseAgreementDialogOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<any>(null);
@@ -42,67 +63,59 @@ export default function TenantApplicationsPage() {
   const [applicationToEdit, setApplicationToEdit] = useState<RentalApplication | null>(null);
   const [applicationToEditDetails, setApplicationToEditDetails] = useState<any>(null);
 
-  const loadApplications = async () => {
+  const loadApplications = useCallback(async () => {
+    if (!user?.id) return;
+    const req = beginRequest();
     setIsLoading(true);
-    await fetchApplications();
-    // Fetch property details for each application
-    const details = await Promise.all(
-      applications.map(async (a) => {
-        try {
-          const property = await apiClient.properties.getById(a.propertyId);
-          // Try to get landlord public profile
-          let landlord = null;
-          try {
-            const landlordProfile = await apiClient.users.getPublicProfile(property.landlordId);
-            landlord = landlordProfile;
-          } catch {
-            landlord = null;
-          }
-          return { ...a, property: { ...property, landlord } };
-        } catch {
-          return { ...a, property: undefined };
-        }
-      })
-    );
-    setApplicationDetails(details.filter(a => a.property));
-    setIsLoading(false);
-  };
+    setFetchError(null);
+    try {
+      const res = await apiClient.applications.getMyApplications(
+        {
+          page,
+          limit,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: searchQuery || undefined,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setApplicationDetails(res.data as any);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+      setHasLoadedOnce(true);
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load applications');
+      setHasLoadedOnce(true);
+    } finally {
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
+    }
+  }, [user?.id, beginRequest, page, limit, statusFilter, searchQuery]);
 
   useEffect(() => {
-    if (user?.id && !hasLoadedRef.current) {
-      hasLoadedRef.current = true;
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
+    if (user?.id) {
       loadApplications();
     }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Update applicationDetails when applications change (after initial load)
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      Promise.all(
-        applications.map(async (a) => {
-          try {
-            const property = await apiClient.properties.getById(a.propertyId);
-            // Try to get landlord info
-            let landlord = null;
-            try {
-              const landlordUser = await apiClient.users.getPublicProfile(property.landlordId);
-              landlord = {
-                id: landlordUser.id,
-                fullName: landlordUser.fullName,
-              };
-            } catch {
-              landlord = null;
-            }
-            return { ...a, property: { ...property, landlord } };
-          } catch {
-            return { ...a, property: undefined };
-          }
-        })
-      ).then((details) => {
-        setApplicationDetails(details.filter(a => a.property));
-      });
-    }
-  }, [applications]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, loadApplications]);
 
   const handleCancelClick = (applicationId: string) => {
     setAppToCancel(applicationId);
@@ -116,7 +129,7 @@ export default function TenantApplicationsPage() {
     try {
       await cancelApplication(appToCancel);
       showToast('success', 'Application cancelled successfully');
-      await fetchApplications();
+      await loadApplications();
     } catch (error) {
       showToast('error', 'Failed to cancel application');
     } finally {
@@ -130,7 +143,7 @@ export default function TenantApplicationsPage() {
     setImageErrors(prev => new Set([...prev, appId]));
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
@@ -166,27 +179,88 @@ export default function TenantApplicationsPage() {
     <TenantRoute>
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
-          <div className="mb-8">
+          <div className="mb-6">
             <h1 className="text-3xl font-bold text-foreground mb-2">My Applications</h1>
             <p className="text-muted-foreground">
               Track your rental applications and their status
             </p>
           </div>
 
-        {applicationDetails.length === 0 ? (
-          <Card>
-            <CardContent className="p-12 text-center">
-              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-foreground mb-2">No applications yet</h2>
-              <p className="text-muted-foreground mb-6">
-                Browse properties and submit applications to rent
-              </p>
-              <Button asChild>
-                <Link href="/properties">Browse Properties</Link>
+          <div ref={resultsTopRef} className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by property or area..."
+                aria-label="Search my applications"
+                className="pl-9"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                ['all', 'All'],
+                ['submitted', 'Submitted'],
+                ['under_review', 'Under Review'],
+                ['shortlisted', 'Shortlisted'],
+                ['selected', 'Selected'],
+                ['rejected', 'Rejected'],
+                ['withdrawn', 'Withdrawn'],
+              ].map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === value ? 'default' : 'outline'}
+                  onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+        {fetchError ? (
+          <Card className="border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
+              <p className="font-medium text-foreground mb-3">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={loadApplications}>
+                Try Again
               </Button>
             </CardContent>
           </Card>
+        ) : applicationDetails.length === 0 ? (
+          <Card>
+            <CardContent className="p-12 text-center">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h2 className="text-xl font-semibold text-foreground mb-2">
+                {searchQuery || statusFilter !== 'all' ? 'No matching applications found' : 'No applications yet'}
+              </h2>
+              <p className="text-muted-foreground mb-6">
+                {searchQuery || statusFilter !== 'all'
+                  ? 'Try adjusting your search or filter status'
+                  : 'Browse properties and submit applications to rent'}
+              </p>
+              {searchQuery || statusFilter !== 'all' ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput('');
+                    updateQueryParams({ search: undefined, status: undefined, page: 1 });
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link href="/properties">Browse Properties</Link>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
         ) : (
+          <>
           <div className="space-y-4">
             {applicationDetails.map((app) => (
               <Card key={app.id}>
@@ -368,6 +442,20 @@ export default function TenantApplicationsPage() {
               </Card>
             ))}
           </div>
+          <Pagination
+            page={pagination.page || page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...TENANT_APP_PAGE_SIZES]}
+            itemLabel="applications"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Tenant applications pagination"
+          />
+          </>
         )}
       </div>
 
@@ -446,5 +534,26 @@ export default function TenantApplicationsPage() {
       )}
     </PageLayout>
     </TenantRoute>
+  );
+}
+
+export default function TenantApplicationsPage() {
+  return (
+    <Suspense fallback={
+      <TenantRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton variant="text" className="h-9 w-48 mb-6" />
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
+              ))}
+            </div>
+          </div>
+        </PageLayout>
+      </TenantRoute>
+    }>
+      <TenantApplicationsContent />
+    </Suspense>
   );
 }

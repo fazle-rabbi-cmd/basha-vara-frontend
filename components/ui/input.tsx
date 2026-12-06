@@ -10,9 +10,17 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <input
         type={type}
+        aria-invalid={error || undefined}
         className={cn(
-          "flex h-11 w-full rounded-xl border border-border/80 bg-background/80 px-4 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-muted-foreground/70 hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50",
-          error && "border-error focus-visible:border-error focus-visible:ring-error/20",
+          "flex h-11 w-full rounded-xl border px-4 py-2 text-sm transition-[border-color,box-shadow,background-color] duration-200",
+          "border-[color:var(--input-border)] bg-[color:var(--input-bg)] text-[color:var(--input-foreground)]",
+          "placeholder:text-[color:var(--input-placeholder)]",
+          "hover:border-[color:var(--input-border-hover)]",
+          "focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-[color:var(--ring)]",
+          "disabled:cursor-not-allowed disabled:opacity-60",
+          "file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[color:var(--input-foreground)]",
+          error &&
+            "border-error hover:border-error focus-visible:border-error focus-visible:ring-error/25",
           className
         )}
         ref={ref}

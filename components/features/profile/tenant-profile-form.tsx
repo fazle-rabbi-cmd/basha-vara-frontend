@@ -34,6 +34,7 @@ type TenantProfileFormState = {
   nationality: string;
   homeDistrict: string;
   bio: string;
+  shareProfileWithVisitLandlords: boolean;
 };
 
 const mapTenantProfile = (profile?: Partial<TenantProfile> | null, user?: any): TenantProfileFormState => ({
@@ -53,6 +54,7 @@ const mapTenantProfile = (profile?: Partial<TenantProfile> | null, user?: any): 
   nationality: profile?.nationality || '',
   homeDistrict: user?.homeDistrict || '',
   bio: profile?.bio || '',
+  shareProfileWithVisitLandlords: profile?.shareProfileWithVisitLandlords || false,
 });
 
 export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
@@ -88,6 +90,7 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
         nationality: tenantProfile.nationality || undefined,
         homeDistrict: tenantProfile.homeDistrict || undefined,
         bio: tenantProfile.bio || undefined,
+        shareProfileWithVisitLandlords: tenantProfile.shareProfileWithVisitLandlords,
       });
 
       setTenantProfile(mapTenantProfile(savedProfile));
@@ -107,7 +110,7 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
           <span>Tenant Profile</span>
         </CardTitle>
         <CardDescription>
-          Complete your profile to help landlords find the right tenant for their properties
+          Your basic rental summary is shared with landlords handling your visit requests. You can separately opt in to sharing your full profile.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -327,6 +330,23 @@ export function TenantProfileForm({ onSave }: TenantProfileFormProps) {
               placeholder="Tell landlords about yourself..."
               value={tenantProfile.bio}
               onChange={(e) => setTenantProfile(prev => ({ ...prev, bio: e.target.value }))}
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+            <Label htmlFor="shareProfileWithVisitLandlords" className="space-y-1">
+              <span className="block font-medium">Share full profile with visit landlords</span>
+              <span className="block max-w-2xl text-xs font-normal text-muted-foreground">
+                When enabled, landlords for your active visit requests can also see marital status, child details, gender, religion, nationality, home district, and return-time preference. This is optional and can be changed at any time.
+              </span>
+            </Label>
+            <Switch
+              id="shareProfileWithVisitLandlords"
+              checked={tenantProfile.shareProfileWithVisitLandlords}
+              onCheckedChange={(checked) => setTenantProfile((prev) => ({
+                ...prev,
+                shareProfileWithVisitLandlords: checked,
+              }))}
             />
           </div>
 

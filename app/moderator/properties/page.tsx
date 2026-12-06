@@ -18,37 +18,75 @@ import {
   Calendar,
   RefreshCw,
   AlertTriangle,
+  AlertCircle,
 } from 'lucide-react';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
-import { useState, useEffect } from 'react';
-import { PropertyStatus } from '@/types';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { ListingStatus, Property } from '@/types';
 import { ModeratorRoute } from '@/features/auth/protected-route';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
+import { Pagination } from '@/components/ui/pagination';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
-export default function ModeratorPropertiesPage() {
+const MODERATOR_PAGE_SIZES = [12, 24, 48] as const;
+
+function ModeratorPropertiesContent() {
   const { showToast } = useToast();
-  const [properties, setProperties] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 12,
+    allowedLimits: MODERATOR_PAGE_SIZES,
+  });
 
-  const fetchProperties = async () => {
+  const searchQuery = searchParams.get('search') || '';
+  const statusFilter = searchParams.get('status') || 'all';
+
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 0 });
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const fetchProperties = useCallback(async () => {
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
       clearCache();
-      const data = await apiClient.admin.getProperties(
-        statusFilter === 'all' ? undefined : (statusFilter as PropertyStatus),
-        searchQuery || undefined,
+      const res = await apiClient.admin.getProperties(
+        {
+          page,
+          limit,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: searchQuery || undefined,
+        },
+        { signal: req.signal },
       );
-      setProperties(data);
-    } catch (error) {
+      if (!req.isCurrent()) return;
+      setProperties(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || !req.isCurrent()) return;
+      const msg = error instanceof Error ? error.message : 'Failed to load properties';
+      setFetchError(msg);
       showToast('error', 'Failed to load properties');
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [beginRequest, page, limit, statusFilter, searchQuery, showToast]);
 
   const { isPulling, pullDistance, isRefreshing } = usePullToRefresh({
     onRefresh: fetchProperties,
@@ -56,10 +94,23 @@ export default function ModeratorPropertiesPage() {
   });
 
   useEffect(() => {
-    fetchProperties();
-  }, [statusFilter]);
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
-  const handleUpdateStatus = async (propertyId: string, newStatus: PropertyStatus) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
+    fetchProperties();
+  }, [fetchProperties]);
+
+  const handleUpdateStatus = async (propertyId: string, newStatus: ListingStatus) => {
     try {
       await apiClient.admin.updatePropertyStatus(propertyId, newStatus);
       setProperties((prev) =>
@@ -71,20 +122,21 @@ export default function ModeratorPropertiesPage() {
     }
   };
 
-  const getStatusBadgeVariant = (status: PropertyStatus): 'error' | 'success' | 'default' | 'secondary' => {
-    switch (status) {
-      case 'PUBLISHED':
+  const getStatusBadgeVariant = (status: string): 'error' | 'success' | 'default' | 'secondary' | 'warning' => {
+    switch (status?.toLowerCase()) {
+      case 'available':
+      case 'published':
         return 'success';
-      case 'PAUSED':
-        return 'secondary';
-      case 'DRAFT':
+      case 'paused':
+        return 'warning';
+      case 'draft':
         return 'default';
-      case 'RENTED':
+      case 'rented':
         return 'success';
-      case 'ARCHIVED':
+      case 'archived':
         return 'error';
       default:
-        return 'outline';
+        return 'secondary';
     }
   };
 
@@ -122,7 +174,7 @@ export default function ModeratorPropertiesPage() {
           </div>
 
           {/* Filter Bar */}
-          <Card className="mb-8 border-border/70 shadow-sm">
+          <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
             <CardContent className="p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="relative">
@@ -130,9 +182,13 @@ export default function ModeratorPropertiesPage() {
                   <Input
                     placeholder="Search by title, area, or address..."
                     className="pl-9"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && fetchProperties()}
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        updateQueryParams({ search: searchInput.trim() || undefined, page: 1 });
+                      }
+                    }}
                   />
                 </div>
 
@@ -140,15 +196,15 @@ export default function ModeratorPropertiesPage() {
                   <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
                   <select
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
+                    onChange={(e) => updateQueryParams({ status: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
                     className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     <option value="all">All Status</option>
-                    <option value="DRAFT">Draft</option>
-                    <option value="PUBLISHED">Published</option>
-                    <option value="PAUSED">Paused</option>
-                    <option value="RENTED">Rented</option>
-                    <option value="ARCHIVED">Archived</option>
+                    <option value="draft">Draft</option>
+                    <option value="available">Published</option>
+                    <option value="paused">Paused</option>
+                    <option value="rented">Rented</option>
+                    <option value="archived">Archived</option>
                   </select>
                 </div>
               </div>
@@ -168,6 +224,14 @@ export default function ModeratorPropertiesPage() {
                   </CardContent>
                 </Card>
               ))
+            ) : fetchError ? (
+              <div className="col-span-full rounded-lg border border-destructive/30 bg-card p-8 text-center">
+                <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
+                <p className="font-medium text-foreground mb-3">{fetchError}</p>
+                <Button variant="outline" size="sm" onClick={fetchProperties}>
+                  Try Again
+                </Button>
+              </div>
             ) : properties.length === 0 ? (
               <div className="col-span-full text-center py-12">
                 <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -203,23 +267,23 @@ export default function ModeratorPropertiesPage() {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      {property.status === 'DRAFT' && (
+                      {(property.status as string) === 'draft' && (
                         <Button
                           size="sm"
                           className="flex-1"
-                          onClick={() => handleUpdateStatus(property.id, 'PUBLISHED')}
+                          onClick={() => handleUpdateStatus(property.id, 'available')}
                         >
                           <CheckCircle className="h-4 w-4 mr-1" />
                           Publish
                         </Button>
                       )}
-                      {property.status === 'PUBLISHED' && (
+                      {property.status === 'available' && (
                         <>
                           <Button
                             size="sm"
                             variant="outline"
                             className="flex-1"
-                            onClick={() => handleUpdateStatus(property.id, 'PAUSED')}
+                            onClick={() => handleUpdateStatus(property.id, 'paused')}
                           >
                             <Pause className="h-4 w-4 mr-1" />
                             Pause
@@ -228,18 +292,18 @@ export default function ModeratorPropertiesPage() {
                             size="sm"
                             variant="destructive"
                             className="flex-1"
-                            onClick={() => handleUpdateStatus(property.id, 'ARCHIVED')}
+                            onClick={() => handleUpdateStatus(property.id, 'archived')}
                           >
                             <XCircle className="h-4 w-4 mr-1" />
                             Archive
                           </Button>
                         </>
                       )}
-                      {property.status === 'PAUSED' && (
+                      {property.status === 'paused' && (
                         <Button
                           size="sm"
                           className="flex-1"
-                          onClick={() => handleUpdateStatus(property.id, 'PUBLISHED')}
+                          onClick={() => handleUpdateStatus(property.id, 'available')}
                         >
                           <CheckCircle className="h-4 w-4 mr-1" />
                           Publish
@@ -260,8 +324,43 @@ export default function ModeratorPropertiesPage() {
               ))
             )}
           </div>
+
+          <Pagination
+            page={pagination.page || page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...MODERATOR_PAGE_SIZES]}
+            itemLabel="properties"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Moderator properties pagination"
+          />
         </div>
       </PageLayout>
     </ModeratorRoute>
+  );
+}
+
+export default function ModeratorPropertiesPage() {
+  return (
+    <Suspense fallback={
+      <ModeratorRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton className="h-10 w-64 mb-6" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="p-4"><Skeleton className="h-48 w-full" /></Card>
+              ))}
+            </div>
+          </div>
+        </PageLayout>
+      </ModeratorRoute>
+    }>
+      <ModeratorPropertiesContent />
+    </Suspense>
   );
 }

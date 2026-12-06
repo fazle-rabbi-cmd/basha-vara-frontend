@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/ui/pagination';
 import {
   Dialog,
   DialogContent,
@@ -19,20 +20,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Building2, RefreshCw } from 'lucide-react';
+import { Plus, Building2, RefreshCw, Search, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PropertyCard } from '@/components/shared/property-card';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
 import { PhotoUpload } from '@/components/shared/photo-upload';
 import { AmenitySelector } from '@/components/shared/amenity-selector';
-import { Property } from '@/types';
+import { ListingStatus, Property } from '@/types';
 import { LandlordRoute } from '@/features/auth/protected-route';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
 const LocationPicker = dynamicImport(() => import('@/components/shared/location-picker').then(mod => ({ default: mod.LocationPicker })), {
   ssr: false,
@@ -83,12 +85,29 @@ const initialFormData = {
   preferredGender: 'ANY',
 };
 
+const LANDLORD_PROPERTY_PAGE_SIZES = [12, 24, 48] as const;
+
 function LandlordPropertiesContent() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 12,
+    allowedLimits: LANDLORD_PROPERTY_PAGE_SIZES,
+  });
+
+  const searchQuery = searchParams.get('search') || '';
+  const statusFilter = searchParams.get('status') || 'all';
+
   const [properties, setProperties] = useState<Property[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 0 });
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
@@ -99,18 +118,41 @@ function LandlordPropertiesContent() {
 
   const [propertyPhotos, setPropertyPhotos] = useState<any[]>([]);
 
-  const loadProperties = async () => {
+  const loadProperties = useCallback(async () => {
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
       clearCache();
-      const liveList = await apiClient.properties.getMyProperties();
-      setProperties(liveList);
-    } catch (error) {
+      const res = await apiClient.properties.getMyProperties(
+        {
+          page,
+          limit,
+          status: statusFilter === 'all' ? undefined : (statusFilter as ListingStatus),
+          search: searchQuery || undefined,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setProperties(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+      setHasLoadedOnce(true);
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(error instanceof Error ? error.message : 'Failed to load properties');
       showToast('error', 'Failed to load properties');
+      setHasLoadedOnce(true);
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [beginRequest, page, limit, statusFilter, searchQuery, showToast]);
 
   const { isPulling, pullDistance, isRefreshing } = usePullToRefresh({
     onRefresh: loadProperties,
@@ -118,8 +160,21 @@ function LandlordPropertiesContent() {
   });
 
   useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
     loadProperties();
-  }, [user]);
+  }, [user, loadProperties]);
 
   const handleEditProperty = async (propertyId: string) => {
     try {
@@ -335,7 +390,7 @@ function LandlordPropertiesContent() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="w-full max-w-full overflow-x-hidden">
@@ -386,28 +441,93 @@ function LandlordPropertiesContent() {
               </div>
             </div>
 
-            {properties.length === 0 ? (
+            <div ref={resultsTopRef} className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search listings by title or area..."
+                  aria-label="Search my properties"
+                  className="pl-9"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'available', 'paused', 'draft', 'rented', 'archived'] as const).map((status) => (
+                  <Button
+                    key={status}
+                    type="button"
+                    size="sm"
+                    variant={statusFilter === status ? 'default' : 'outline'}
+                    onClick={() => updateQueryParams({ status: status === 'all' ? undefined : status, page: 1 })}
+                  >
+                    {status === 'all' ? 'All' : status === 'available' ? 'Published' : status.charAt(0).toUpperCase() + status.slice(1)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {fetchError ? (
+              <Card className="border-destructive/30">
+                <CardContent className="p-8 text-center">
+                  <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
+                  <p className="font-medium text-foreground mb-3">{fetchError}</p>
+                  <Button variant="outline" size="sm" onClick={loadProperties}>
+                    Try Again
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : properties.length === 0 ? (
               <Card>
                 <CardContent className="p-6 sm:p-12 text-center">
                   <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-2">
-                    No properties listed yet
+                    {searchQuery || statusFilter !== 'all' ? 'No matching properties found' : 'No properties listed yet'}
                   </h2>
                   <p className="text-muted-foreground mb-6">
-                    Start by adding your first property to reach verified prospective tenants
+                    {searchQuery || statusFilter !== 'all'
+                      ? 'Try adjusting your search or filter status'
+                      : 'Start by adding your first property to reach verified prospective tenants'}
                   </p>
-                  <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
-                    <Plus className="h-5 w-5 mr-2" />
-                    Add Your First Property
-                  </Button>
+                  {searchQuery || statusFilter !== 'all' ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setSearchInput('');
+                        updateQueryParams({ search: undefined, status: undefined, page: 1 });
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
+                      <Plus className="h-5 w-5 mr-2" />
+                      Add Your First Property
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 [&>*]:min-w-0">
-                {properties.map((property) => (
-                  <PropertyCard key={property.id} property={property} onEdit={handleEditProperty} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 [&>*]:min-w-0">
+                  {properties.map((property) => (
+                    <PropertyCard key={property.id} property={property} onEdit={handleEditProperty} />
+                  ))}
+                </div>
+                <Pagination
+                  page={pagination.page || page}
+                  totalPages={pagination.totalPages}
+                  total={pagination.total}
+                  limit={limit}
+                  onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+                  onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+                  pageSizeOptions={[...LANDLORD_PROPERTY_PAGE_SIZES]}
+                  itemLabel="properties"
+                  isLoading={isLoading}
+                  scrollTargetRef={resultsTopRef}
+                  ariaLabel="Landlord properties pagination"
+                />
+              </>
             )}
           </div>
         </div>

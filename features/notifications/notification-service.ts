@@ -3,8 +3,18 @@ import { Notification } from '@/types';
 import { apiClient } from '@/lib/api-client';
 
 export const notificationService = {
-  getNotifications: async (unreadOnly = false): Promise<Notification[]> => {
-    return await apiClient.notifications.getNotifications(unreadOnly);
+  getNotifications: async (
+    params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+  ): Promise<Notification[]> => {
+    const res = await apiClient.notifications.getNotifications(params);
+    return Array.isArray(res) ? res : res?.data || [];
+  },
+
+  getNotificationsPaginated: async (
+    params?: { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+    requestOptions?: { signal?: AbortSignal },
+  ) => {
+    return await apiClient.notifications.getNotifications(params, requestOptions);
   },
 
   getUnreadCount: async (): Promise<number> => {

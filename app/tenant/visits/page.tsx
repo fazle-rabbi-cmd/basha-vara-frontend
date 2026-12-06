@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Calendar, Clock, MapPin, X, ImageOff, MessageSquare, Video, Lock, Shield, Pencil, Users, CheckCircle2, Sparkles } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Pagination } from '@/components/ui/pagination';
+import { Calendar, Clock, MapPin, X, ImageOff, MessageSquare, Video, Lock, Shield, Pencil, Users, CheckCircle2, Sparkles, Search, AlertCircle } from 'lucide-react';
 import { VideoCallDialog } from '@/components/features/video-call/video-call-dialog';
 import { TokenHoldDialog } from '@/components/features/visit/token-hold-dialog';
 import { OtpVerificationDialog } from '@/components/features/visit/otp-verification-dialog';
@@ -19,24 +21,43 @@ import { useVisits } from '@/features/visits/visit-service';
 import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { VisitRequest, Property } from '@/types';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { formatDate } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { TenantRoute } from '@/features/auth/protected-route';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
-export default function TenantVisitsPage() {
+const TENANT_VISIT_PAGE_SIZES = [10, 20, 50] as const;
+
+function TenantVisitsContent() {
   const { user } = useAuth();
-  const { visits, fetchVisits, cancelVisit } = useVisits(user?.id || '', 'tenant');
+  const searchParams = useSearchParams();
+  const { cancelVisit } = useVisits(user?.id || '', 'tenant');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
-  const [visitDetails, setVisitDetails] = useState<Array<VisitRequest & { property?: Property & { landlord?: { id: string; fullName: string } } }>>([]);
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 10,
+    allowedLimits: TENANT_VISIT_PAGE_SIZES,
+  });
+
+  const statusFilter = searchParams.get('status') || 'all';
+  const searchQuery = searchParams.get('search') || '';
+
+  const [visitDetails, setVisitDetails] = useState<Array<VisitRequest & { property?: Property & { landlord?: { id: string; fullName?: string } } }>>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [visitToCancel, setVisitToCancel] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
-  const hasLoadedRef = useRef(false);
   const [videoCallDialogOpen, setVideoCallDialogOpen] = useState(false);
   const [selectedVisitId, setSelectedVisitId] = useState<string | null>(null);
   const [tokenHoldDialogOpen, setTokenHoldDialogOpen] = useState(false);
@@ -53,70 +74,59 @@ export default function TenantVisitsPage() {
     setApplicationDialogOpen(true);
   };
 
-  const loadVisits = async () => {
+  const loadVisits = useCallback(async () => {
+    if (!user?.id) return;
+    const req = beginRequest();
     setIsLoading(true);
-    await fetchVisits();
-    // Fetch property details for each visit
-    const details = await Promise.all(
-      visits.map(async (v) => {
-        try {
-          const property = await apiClient.properties.getById(v.propertyId);
-          // Try to get landlord info
-          let landlord = null;
-          try {
-            const landlordUser = await apiClient.users.getPublicProfile(property.landlordId);
-            landlord = {
-              id: landlordUser.id,
-              fullName: landlordUser.fullName,
-            };
-          } catch {
-            landlord = null;
-          }
-          return { ...v, property: { ...property, landlord } };
-        } catch {
-          return { ...v, property: undefined };
-        }
-      })
-    );
-    setVisitDetails(details.filter(v => v.property));
-    setIsLoading(false);
-  };
+    setFetchError(null);
+    try {
+      const res = await apiClient.visits.getMyVisits(
+        {
+          page,
+          limit,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: searchQuery || undefined,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setVisitDetails(res.data as any);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+      setHasLoadedOnce(true);
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load visit requests');
+      setHasLoadedOnce(true);
+    } finally {
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
+    }
+  }, [user?.id, beginRequest, page, limit, statusFilter, searchQuery]);
 
   useEffect(() => {
-    if (user?.id && !hasLoadedRef.current) {
-      hasLoadedRef.current = true;
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
+    if (user?.id) {
       loadVisits();
     }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Update visitDetails when visits change (after initial load)
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      Promise.all(
-        visits.map(async (v) => {
-          try {
-            const property = await apiClient.properties.getById(v.propertyId);
-            // Try to get landlord info
-            let landlord = null;
-            try {
-              const landlordUser = await apiClient.users.getPublicProfile(property.landlordId);
-              landlord = {
-                id: landlordUser.id,
-                fullName: landlordUser.fullName,
-              };
-            } catch {
-              landlord = null;
-            }
-            return { ...v, property: { ...property, landlord } };
-          } catch {
-            return { ...v, property: undefined };
-          }
-        })
-      ).then((details) => {
-        setVisitDetails(details.filter(v => v.property));
-      });
-    }
-  }, [visits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, loadVisits]);
 
   const handleCancelClick = (visitId: string) => {
     setVisitToCancel(visitId);
@@ -130,7 +140,7 @@ export default function TenantVisitsPage() {
     try {
       await cancelVisit(visitToCancel);
       showToast('success', 'Visit request cancelled successfully');
-      await fetchVisits();
+      await loadVisits();
     } catch {
       showToast('error', 'Failed to cancel visit request');
     } finally {
@@ -144,7 +154,7 @@ export default function TenantVisitsPage() {
     setImageErrors(prev => new Set([...prev, visitId]));
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
@@ -180,27 +190,88 @@ export default function TenantVisitsPage() {
     <TenantRoute>
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
-          <div className="mb-8">
+          <div className="mb-6">
             <h1 className="text-3xl font-bold text-foreground mb-2">My Visit Requests</h1>
             <p className="text-muted-foreground">
               Track your property visits and scheduled appointments
             </p>
           </div>
 
-        {visitDetails.length === 0 ? (
-          <Card>
-            <CardContent className="p-12 text-center">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-foreground mb-2">No visit requests yet</h2>
-              <p className="text-muted-foreground mb-6">
-                Browse properties and request visits to see them in person
-              </p>
-              <Button asChild>
-                <Link href="/properties">Browse Properties</Link>
+          <div ref={resultsTopRef} className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by property or area..."
+                aria-label="Search my visit requests"
+                className="pl-9"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                ['all', 'All'],
+                ['pending', 'Pending'],
+                ['accepted', 'Accepted'],
+                ['declined', 'Declined'],
+                ['completed', 'Completed'],
+                ['cancelled', 'Cancelled'],
+                ['expired', 'Expired'],
+              ].map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === value ? 'default' : 'outline'}
+                  onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+        {fetchError ? (
+          <Card className="border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
+              <p className="font-medium text-foreground mb-3">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={loadVisits}>
+                Try Again
               </Button>
             </CardContent>
           </Card>
+        ) : visitDetails.length === 0 ? (
+          <Card>
+            <CardContent className="p-12 text-center">
+              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h2 className="text-xl font-semibold text-foreground mb-2">
+                {searchQuery || statusFilter !== 'all' ? 'No matching visit requests found' : 'No visit requests yet'}
+              </h2>
+              <p className="text-muted-foreground mb-6">
+                {searchQuery || statusFilter !== 'all'
+                  ? 'Try adjusting your search or filter status'
+                  : 'Browse properties and request visits to see them in person'}
+              </p>
+              {searchQuery || statusFilter !== 'all' ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput('');
+                    updateQueryParams({ search: undefined, status: undefined, page: 1 });
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link href="/properties">Browse Properties</Link>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
         ) : (
+          <>
           <div className="space-y-4">
             {visitDetails.map((visit) => (
               <Card key={visit.id} className="overflow-hidden">
@@ -414,6 +485,20 @@ export default function TenantVisitsPage() {
               </Card>
             ))}
           </div>
+          <Pagination
+            page={pagination.page || page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...TENANT_VISIT_PAGE_SIZES]}
+            itemLabel="visit requests"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Tenant visits pagination"
+          />
+          </>
         )}
       </div>
 
@@ -519,5 +604,26 @@ export default function TenantVisitsPage() {
       )}
     </PageLayout>
     </TenantRoute>
+  );
+}
+
+export default function TenantVisitsPage() {
+  return (
+    <Suspense fallback={
+      <TenantRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton variant="text" className="h-9 w-48 mb-6" />
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
+              ))}
+            </div>
+          </div>
+        </PageLayout>
+      </TenantRoute>
+    }>
+      <TenantVisitsContent />
+    </Suspense>
   );
 }

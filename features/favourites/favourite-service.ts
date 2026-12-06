@@ -6,7 +6,8 @@ import { apiClient } from '@/lib/api-client';
 export const favouriteService = {
   // Get all favourites for tenant
   getFavouritesByTenant: async (tenantId: string): Promise<Favourite[]> => {
-    const properties = await apiClient.favourites.getMyFavourites();
+    const res = await apiClient.favourites.getMyFavourites({ limit: 100 });
+    const properties = Array.isArray(res) ? res : res?.data || [];
     return properties.map((p) => ({
       id: `fav-${p.id}`,
       tenantId,

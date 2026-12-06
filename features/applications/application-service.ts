@@ -5,8 +5,19 @@ import { apiClient } from '@/lib/api-client';
 
 export const applicationService = {
   // Get applications for tenant
-  getApplicationsByTenant: async (_tenantId: string): Promise<RentalApplication[]> => {
-    return await apiClient.applications.getMyApplications();
+  getApplicationsByTenant: async (
+    _tenantId: string,
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+  ): Promise<RentalApplication[]> => {
+    const res = await apiClient.applications.getMyApplications(query);
+    return Array.isArray(res) ? res : res?.data || [];
+  },
+
+  getTenantApplicationsPaginated: async (
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+    requestOptions?: { signal?: AbortSignal },
+  ) => {
+    return await apiClient.applications.getMyApplications(query, requestOptions);
   },
 
   // Get applications for landlord
@@ -100,9 +111,26 @@ export const useApplications = (arg1?: string, arg2?: string, arg3?: string) => 
       if (userRole === 'landlord') {
         const result = await applicationService.getApplicationsByLandlord(userId, propertyId, query);
         data = result.data;
-        setPagination({ page: result.page, limit: result.pageSize, total: result.total, totalPages: result.totalPages });
+        setPagination({
+          page: result.page,
+          limit: result.limit ?? result.pageSize ?? 25,
+          total: result.total,
+          totalPages: result.totalPages,
+        });
       } else {
-        data = await applicationService.getApplicationsByTenant(userId);
+        const result = await apiClient.applications.getMyApplications({
+          page: query?.page ?? 1,
+          limit: query?.pageSize ?? 25,
+          status: query?.status,
+          search: query?.search,
+        });
+        data = result.data;
+        setPagination({
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          totalPages: result.totalPages,
+        });
       }
       setApplications(data);
       return data;

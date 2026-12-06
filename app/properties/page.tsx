@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { RangeSlider } from '@/components/shared/range-slider';
-import { Search, SlidersHorizontal, X, FilterX, Map, List, MapPin, Building2, Check } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
+import { Search, SlidersHorizontal, X, FilterX, Map, List, MapPin, Building2, Check, AlertCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,7 @@ import {
 import { useProperties } from '@/features/properties/property-service';
 import { useFavourites } from '@/features/favourites/favourite-service';
 import { useAuth } from '@/features/auth/auth-context';
-import { useState, useEffect, Suspense, lazy } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Amenity, PropertySearchFilters, PropertySearchParams } from '@/types';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
@@ -25,37 +26,94 @@ import { apiClient } from '@/lib/api-client';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { formatCurrency } from '@/lib/utils';
 import { useTranslations } from '@/i18n';
+import { parsePositiveIntParam } from '@/lib/pagination';
+import { usePaginationUrlSync } from '@/hooks/use-pagination';
 
 const PropertyCard = lazy(() => import('@/components/shared/property-card').then(m => ({ default: m.PropertyCard })));
 const PropertyMap = lazy(() => import('@/components/shared/property-map').then(m => ({ default: m.PropertyMap })));
 
 const amenityCategories: Amenity['category'][] = ['essential', 'safety', 'utility', 'luxury'];
+const PROPERTY_PAGE_SIZES = [12, 24, 48] as const;
+
+function parseOptionalNumber(val: string | null): number | undefined {
+  if (!val) return undefined;
+  const parsed = Number(val);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
 
 function PropertiesPageContent() {
-  const { properties, isLoading, fetchProperties, pagination } = useProperties();
+  const { properties, isLoading, error, fetchProperties, pagination } = useProperties();
   const { user, isAuthenticated } = useAuth();
   const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
   const { isMobile, triggerHaptic } = usePlatform();
   const t = useTranslations();
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const searchParams = useSearchParams();
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
-  const [localSearchParams, setSearchParams] = useState<PropertySearchParams>(() => {
-    const area = searchParams.get('area');
-    const type = searchParams.get('type');
-    const search = searchParams.get('search');
-    return {
-      page: 1,
-      limit: 12,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-      filters: (area || type) ? {
-        area: area || undefined,
-        propertyType: (type as PropertySearchFilters['propertyType']) || undefined,
-      } : undefined,
-      searchQuery: search || undefined,
-    };
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { page: urlPage, limit: urlLimit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 12,
+    allowedLimits: PROPERTY_PAGE_SIZES,
   });
+
+  const localSearchParams = useMemo<PropertySearchParams>(() => {
+    const area = searchParams.get('area') || undefined;
+    const areasRaw = searchParams.get('areas');
+    const areas = areasRaw
+      ? areasRaw.split(',').map((item) => item.trim()).filter(Boolean)
+      : undefined;
+    const city = searchParams.get('city') || undefined;
+    const district = searchParams.get('district') || undefined;
+    const propertyType = (searchParams.get('type') || searchParams.get('propertyType') || undefined) as
+      | PropertySearchFilters['propertyType']
+      | undefined;
+    const minRent = parseOptionalNumber(searchParams.get('minRent'));
+    const maxRent = parseOptionalNumber(searchParams.get('maxRent'));
+    const bedrooms = parseOptionalNumber(searchParams.get('bedrooms'));
+    const bathrooms = parseOptionalNumber(searchParams.get('bathrooms'));
+    const availableBy = searchParams.get('availableBy') || undefined;
+    const amenitiesRaw = searchParams.get('amenities');
+    const amenities = amenitiesRaw
+      ? amenitiesRaw.split(',').map((item) => item.trim()).filter(Boolean)
+      : undefined;
+    const search = searchParams.get('search') || undefined;
+    const rawSortBy = searchParams.get('sortBy');
+    const validSortBy: NonNullable<PropertySearchParams['sortBy']>[] = [
+      'createdAt',
+      'rent',
+      'bedrooms',
+      'viewCount',
+      'favouriteCount',
+    ];
+    const sortBy = validSortBy.includes(rawSortBy as NonNullable<PropertySearchParams['sortBy']>)
+      ? (rawSortBy as PropertySearchParams['sortBy'])
+      : 'createdAt';
+    const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc';
+
+    const filters: PropertySearchFilters = {};
+    if (area) filters.area = area;
+    if (areas?.length) filters.areas = areas;
+    if (city) filters.city = city;
+    if (district) filters.district = district;
+    if (propertyType) filters.propertyType = propertyType;
+    if (minRent !== undefined) filters.minRent = minRent;
+    if (maxRent !== undefined) filters.maxRent = maxRent;
+    if (bedrooms !== undefined) filters.bedrooms = parsePositiveIntParam(String(bedrooms), bedrooms);
+    if (bathrooms !== undefined) filters.bathrooms = parsePositiveIntParam(String(bathrooms), bathrooms);
+    if (availableBy) filters.availableBy = availableBy;
+    if (amenities?.length) filters.amenities = amenities;
+
+    return {
+      page: urlPage,
+      limit: urlLimit,
+      sortBy,
+      sortOrder,
+      filters: Object.keys(filters).length ? filters : undefined,
+      searchQuery: search,
+    };
+  }, [searchParams, urlPage, urlLimit]);
+
+  const [searchInput, setSearchInput] = useState(localSearchParams.searchQuery || '');
   const [draftFilters, setDraftFilters] = useState<PropertySearchFilters>(() => ({
     ...localSearchParams.filters,
     amenities: localSearchParams.filters?.amenities ?? [],
@@ -129,21 +187,24 @@ function PropertiesPageContent() {
     };
   }, [isAuthenticated, user?.id]);
 
-  // Debounce search input updates to query params
+  // Keep input/draft filters synchronized on browser back/forward navigation
+  useEffect(() => {
+    setSearchInput(localSearchParams.searchQuery || '');
+    setDraftFilters({
+      ...localSearchParams.filters,
+      amenities: localSearchParams.filters?.amenities ?? [],
+    });
+  }, [localSearchParams]);
+
+  // Debounce search input updates to URL query params (replace avoids polluting history per keystroke)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearchParams(prev => {
-        const query = searchInput.trim() || undefined;
-        if (prev.searchQuery === query) return prev;
-        return {
-          ...prev,
-          page: 1,
-          searchQuery: query,
-        };
-      });
+      const query = searchInput.trim() || undefined;
+      if ((localSearchParams.searchQuery || undefined) === query) return;
+      updateQueryParams({ search: query, page: 1 }, 'replace');
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, localSearchParams.searchQuery, updateQueryParams]);
 
   useEffect(() => {
     fetchProperties(localSearchParams);
@@ -164,11 +225,7 @@ function PropertiesPageContent() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearchParams(prev => ({
-      ...prev,
-      page: 1,
-      searchQuery: searchInput.trim() || undefined,
-    }));
+    updateQueryParams({ search: searchInput.trim() || undefined, page: 1 }, 'push');
   };
 
   const handleFilterChange = <K extends keyof PropertySearchFilters>(
@@ -199,26 +256,17 @@ function PropertiesPageContent() {
     };
 
     setDraftFilters((previous) => ({ ...previous, ...areaFilters }));
-    setSearchParams((previous) => ({
-      ...previous,
+    updateQueryParams({
+      area: undefined,
+      areas: nextAreas.length ? nextAreas.join(',') : undefined,
       page: 1,
-      filters: { ...previous.filters, ...areaFilters },
-    }));
+    });
   };
 
   const toggleQuickPropertyType = (selectedType: NonNullable<PropertySearchFilters['propertyType']>) => {
     const nextType = localSearchParams.filters?.propertyType === selectedType ? undefined : selectedType;
     setDraftFilters((previous) => ({ ...previous, propertyType: nextType }));
-    setSearchParams((previous) => {
-      const filters = { ...previous.filters, propertyType: nextType };
-      return {
-        ...previous,
-        page: 1,
-        filters: Object.values(filters).some((value) => value !== undefined && value !== '')
-          ? filters
-          : undefined,
-      };
-    });
+    updateQueryParams({ type: nextType, propertyType: undefined, page: 1 });
   };
 
   const preferredAreas = savedLocationPreferences?.preferredAreas
@@ -240,11 +288,13 @@ function PropertiesPageContent() {
       areas: preferredAreas.length ? preferredAreas : undefined,
     };
     setDraftFilters((previous) => ({ ...previous, ...locationFilters }));
-    setSearchParams((previous) => ({
-      ...previous,
+    updateQueryParams({
+      district: savedLocationPreferences.district || undefined,
+      city: savedLocationPreferences.city || undefined,
+      area: undefined,
+      areas: preferredAreas.length ? preferredAreas.join(',') : undefined,
       page: 1,
-      filters: { ...previous.filters, ...locationFilters },
-    }));
+    });
   };
 
   const handleAmenityChange = (amenityId: string, checked: boolean) => {
@@ -265,40 +315,61 @@ function PropertiesPageContent() {
       return;
     }
 
-    const filters = Object.fromEntries(
-      Object.entries(draftFilters).filter(([, value]) =>
-        Array.isArray(value) ? value.length > 0 : value !== undefined && value !== '',
-      ),
-    ) as PropertySearchFilters;
-
-    setSearchParams((previous) => ({
-      ...previous,
+    updateQueryParams({
+      area: draftFilters.area || undefined,
+      areas: draftFilters.areas?.length ? draftFilters.areas.join(',') : undefined,
+      city: draftFilters.city || undefined,
+      district: draftFilters.district || undefined,
+      minRent: draftFilters.minRent,
+      maxRent: draftFilters.maxRent,
+      bedrooms: draftFilters.bedrooms,
+      bathrooms: draftFilters.bathrooms,
+      availableBy: draftFilters.availableBy || undefined,
+      type: draftFilters.propertyType || undefined,
+      propertyType: undefined,
+      amenities: draftFilters.amenities?.length ? draftFilters.amenities.join(',') : undefined,
       page: 1,
-      filters: Object.keys(filters).length ? filters : undefined,
-    }));
+    });
   };
 
   const handleSortChange = (value: string) => {
     const [sortBy, sortOrder] = value.split('-');
-    setSearchParams(prev => ({
-      ...prev,
+    updateQueryParams({
+      sortBy: sortBy === 'createdAt' ? undefined : sortBy,
+      sortOrder: sortOrder === 'desc' ? undefined : sortOrder,
       page: 1,
-      sortBy: sortBy as PropertySearchParams['sortBy'],
-      sortOrder: sortOrder as 'asc' | 'desc'
-    }));
+    });
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    updateQueryParams({ page: nextPage });
+  };
+
+  const handleLimitChange = (nextLimit: number) => {
+    updateQueryParams({ limit: nextLimit, page: 1 });
   };
 
   const handleClearFilters = () => {
     setSearchInput('');
-    setSearchParams({
-      page: 1,
-      limit: 12,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-      filters: undefined,
-      searchQuery: undefined,
-    });
     setDraftFilters({ amenities: [] });
+    updateQueryParams({
+      search: undefined,
+      area: undefined,
+      areas: undefined,
+      city: undefined,
+      district: undefined,
+      minRent: undefined,
+      maxRent: undefined,
+      bedrooms: undefined,
+      bathrooms: undefined,
+      availableBy: undefined,
+      type: undefined,
+      propertyType: undefined,
+      amenities: undefined,
+      sortBy: undefined,
+      sortOrder: undefined,
+      page: 1,
+    });
   };
 
   const activeFilterCount = Object.values(localSearchParams.filters ?? {}).reduce(
@@ -599,7 +670,7 @@ function PropertiesPageContent() {
               </Card>
 
               {/* Results Header */}
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div ref={resultsTopRef} className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground" aria-live="polite">
                   {isLoading ? 'Updating results...' : `${pagination.total} properties found`}
                 </p>
@@ -661,6 +732,16 @@ function PropertiesPageContent() {
                     <PropertyCardSkeleton key={i} />
                   ))}
                 </div>
+              ) : error ? (
+                <Card className="border-destructive/30">
+                  <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                    <AlertCircle className="mb-3 h-10 w-10 text-destructive" />
+                    <p className="mb-2 font-semibold text-foreground">{error}</p>
+                    <Button variant="outline" onClick={() => fetchProperties(localSearchParams)}>
+                      Try Again
+                    </Button>
+                  </CardContent>
+                </Card>
               ) : properties.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="text-muted-foreground mb-4">{t.common.properties.noResults}</div>
@@ -682,39 +763,19 @@ function PropertiesPageContent() {
                     ))}
                   </div>
 
-                  {/* Pagination */}
-                  {pagination.totalPages > 1 && (
-                    <div className="flex justify-center mt-8">
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={(pagination.page || 1) === 1}
-                          onClick={() => setSearchParams(prev => ({ ...prev, page: (prev.page || 1) - 1 }))}
-                        >
-                          Previous
-                        </Button>
-                        {Array.from({ length: Math.min(pagination.totalPages, 5) }, (_, i) => {
-                          const pageNum = i + 1;
-                          return (
-                            <Button
-                              key={pageNum}
-                              variant={pagination.page === pageNum ? 'default' : 'outline'}
-                              onClick={() => setSearchParams(prev => ({ ...prev, page: pageNum }))}
-                            >
-                              {pageNum}
-                            </Button>
-                          );
-                        })}
-                        <Button
-                          variant="outline"
-                          disabled={(pagination.page || 1) === (pagination.totalPages || 1)}
-                          onClick={() => setSearchParams(prev => ({ ...prev, page: (prev.page || 1) + 1 }))}
-                        >
-                          Next
-                        </Button>
-                      </div>
-                    </div>
-                  )}
+                  <Pagination
+                    page={pagination.page}
+                    totalPages={pagination.totalPages}
+                    total={pagination.total}
+                    limit={localSearchParams.limit ?? pagination.limit}
+                    onPageChange={handlePageChange}
+                    onLimitChange={handleLimitChange}
+                    pageSizeOptions={[...PROPERTY_PAGE_SIZES]}
+                    itemLabel={t.common.properties.propertiesCount}
+                    isLoading={isLoading}
+                    scrollTargetRef={resultsTopRef}
+                    ariaLabel="Properties pagination"
+                  />
                 </>
               )}
             </div>
@@ -986,15 +1047,7 @@ function PropertiesPageContent() {
               </p>
               <Select
                 value={`${localSearchParams.sortBy}-${localSearchParams.sortOrder}`}
-                onChange={(event) => {
-                  const [sortBy, sortOrder] = event.target.value.split('-');
-                  setSearchParams(prev => ({
-                    ...prev,
-                    sortBy: sortBy as any,
-                    sortOrder: sortOrder as any,
-                    page: 1,
-                  }));
-                }}
+                onChange={(event) => handleSortChange(event.target.value)}
                 className="w-32"
               >
                 <option value="createdAt-desc">Newest</option>
@@ -1019,6 +1072,14 @@ function PropertiesPageContent() {
                       <PropertyCardSkeleton key={i} />
                     ))}
                   </div>
+                ) : error ? (
+                  <div className="my-4 rounded-2xl border border-destructive/30 bg-card p-8 text-center">
+                    <AlertCircle className="mx-auto mb-2 h-8 w-8 text-destructive" />
+                    <div className="mb-3 text-sm font-semibold text-foreground">{error}</div>
+                    <Button variant="outline" size="sm" onClick={() => fetchProperties(localSearchParams)}>
+                      Try Again
+                    </Button>
+                  </div>
                 ) : properties.length === 0 ? (
                   <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80 my-4">
                     <div className="text-base font-semibold text-foreground mb-1">{t.common.properties.noResults}</div>
@@ -1041,32 +1102,19 @@ function PropertiesPageContent() {
                   </div>
                 )}
 
-                {/* Pagination - Mobile */}
-                {pagination.totalPages > 1 && (
-                  <div className="flex justify-center mt-6">
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={(pagination.page || 1) === 1}
-                        onClick={() => setSearchParams(prev => ({ ...prev, page: (prev.page || 1) - 1 }))}
-                      >
-                        Previous
-                      </Button>
-                      <span className="flex items-center px-4 text-sm text-muted-foreground">
-                        Page {pagination.page} of {pagination.totalPages}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={(pagination.page || 1) === (pagination.totalPages || 1)}
-                        onClick={() => setSearchParams(prev => ({ ...prev, page: (prev.page || 1) + 1 }))}
-                      >
-                        Next
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                <Pagination
+                  page={pagination.page}
+                  totalPages={pagination.totalPages}
+                  total={pagination.total}
+                  limit={localSearchParams.limit ?? pagination.limit}
+                  onPageChange={handlePageChange}
+                  onLimitChange={handleLimitChange}
+                  pageSizeOptions={[...PROPERTY_PAGE_SIZES]}
+                  itemLabel={t.common.properties.propertiesCount}
+                  isLoading={isLoading}
+                  scrollTargetRef={resultsTopRef}
+                  ariaLabel="Properties pagination"
+                />
               </div>
             )}
 

@@ -7,8 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Search, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye, ExternalLink } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
+import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, Search, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye, ExternalLink, AlertCircle } from 'lucide-react';
 import { ApplicationPipelineStepper } from '@/components/features/application-pipeline-stepper';
 import { UserContactDisplay } from '@/components/shared/user-contact-display';
 import { PaymentDialog } from '@/components/features/payment/payment-dialog';
@@ -21,6 +21,7 @@ import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { RentalApplication, Property } from '@/types';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
 interface UserInfo {
   id: string;
@@ -48,150 +49,158 @@ interface TenantInfo {
     nationality?: string;
   };
 }
-import { useEffect, useState, useRef, Suspense, Fragment } from 'react';
+import { useEffect, useState, useRef, useCallback, Suspense, Fragment } from 'react';
 import { formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { LandlordRoute } from '@/features/auth/protected-route';
 import { useSearchParams } from 'next/navigation';
 
+const APPLICATION_PAGE_SIZES = [10, 25, 50] as const;
+
 function LandlordApplicationsContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const propertyIdFilter = searchParams.get('propertyId');
-  const { applications, pagination, fetchApplications, shortlistApplication, reviewApplication, acceptApplication, declineApplication } = useApplications(user?.id || '', 'landlord');
+  const { shortlistApplication, reviewApplication, acceptApplication, declineApplication } = useApplications(user?.id || '', 'landlord');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
-  const [applicationDetails, setApplicationDetails] = useState<Array<RentalApplication & { property?: Property; tenant?: TenantInfo }>>([]);
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit: pageSize, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 25,
+    allowedLimits: APPLICATION_PAGE_SIZES,
+  });
+
+  const statusFilter = (searchParams.get('status') || 'all') as
+    | 'all'
+    | 'submitted'
+    | 'under_review'
+    | 'shortlisted'
+    | 'selected';
+  const searchQuery = searchParams.get('search') || '';
+
+  const [applicationDetails, setApplicationDetails] = useState<Array<RentalApplication & { property?: Property; tenant?: TenantInfo; tenantName?: string }>>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [declineDialogOpen, setDeclineDialogOpen] = useState(false);
   const [appToDecline, setAppToDecline] = useState<string | null>(null);
   const [processingAppId, setProcessingAppId] = useState<string | null>(null);
   const [processingAction, setProcessingAction] = useState<string | null>(null);
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
-  const hasLoadedRef = useRef(false);
   const [filterPropertyTitle, setFilterPropertyTitle] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'under_review' | 'shortlisted' | 'selected'>('all');
   const [expandedAppIds, setExpandedAppIds] = useState<Set<string>>(new Set());
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [leaseAgreementDialogOpen, setLeaseAgreementDialogOpen] = useState(false);
   const [policeVerificationDialogOpen, setPoliceVerificationDialogOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<any>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [selectedTenantApplication, setSelectedTenantApplication] = useState<(RentalApplication & { property?: Property; tenant?: TenantInfo }) | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [previewDocument, setPreviewDocument] = useState<any>(null);
 
-  const loadApplications = async () => {
+  const loadApplications = useCallback(async () => {
+    if (!user?.id) return;
+    const req = beginRequest();
     setIsLoading(true);
-    const fetchedApplications = await fetchApplications({
-      page,
-      pageSize,
-      status: statusFilter === 'all' ? undefined : statusFilter,
-      search: searchQuery || undefined,
-    });
+    setFetchError(null);
 
-    if (propertyIdFilter) {
-      try {
-        const property = await apiClient.properties.getById(propertyIdFilter);
-        setFilterPropertyTitle(property.title);
-      } catch {
-        setFilterPropertyTitle(null);
-      }
-    } else {
-      setFilterPropertyTitle(null);
-    }
+    try {
+      const result = await apiClient.applications.getLandlordApplications(
+        {
+          propertyId: propertyIdFilter || undefined,
+          page,
+          pageSize,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: searchQuery || undefined,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
 
-    // Fetch property and tenant details for each application
-    const details = await Promise.all(
-      (fetchedApplications || []).map(async (a: any) => {
-        try {
-          const [property, userProfile, documents] = await Promise.all([
-            apiClient.properties.getById(a.propertyId),
-            apiClient.users.getPublicProfile(a.tenantId),
-            apiClient.userDocuments.getUserDocuments(a.tenantId).catch(() => []),
-          ]);
-          const tenant: TenantInfo = {
-            id: userProfile.id,
-            name: userProfile.name,
-            email: userProfile.email,
-            phone: userProfile.phone,
-            documents,
-            tenantInfo: userProfile.tenantInfo,
-          };
-          return { ...a, property, tenant };
-        } catch {
-          return { ...a, property: undefined, tenant: undefined };
-        }
-      })
-    );
-    const filteredDetails = details.filter(a => a.property);
-    const statusFiltered = filteredDetails.filter(a => {
-      if (statusFilter === 'all') return true;
-      return a.status?.toLowerCase() === statusFilter;
-    });
-    setApplicationDetails(propertyIdFilter ? statusFiltered.filter(a => a.propertyId === propertyIdFilter) : statusFiltered);
-    setIsLoading(false);
-  };
+      const mapped = (result.data || []).map((a: any) => ({
+        ...a,
+        property: a.property,
+        tenant: a.tenantId
+          ? {
+              id: a.tenantId,
+              name: a.tenantName || 'Applicant',
+              email: a.tenantEmail,
+              phone: a.tenantPhone,
+              avatarUrl: a.tenantAvatarUrl,
+              tenantInfo: a.tenantProfile
+                ? {
+                    occupation: a.tenantProfile.occupation || undefined,
+                    householdSize: a.tenantProfile.householdSize || undefined,
+                    bio: a.tenantProfile.bio || undefined,
+                    budgetMin: a.tenantProfile.budgetMin != null ? String(a.tenantProfile.budgetMin) : undefined,
+                    budgetMax: a.tenantProfile.budgetMax != null ? String(a.tenantProfile.budgetMax) : undefined,
+                  }
+                : a.tenantOccupation
+                ? { occupation: a.tenantOccupation }
+                : undefined,
+            }
+          : undefined,
+      }));
 
-  useEffect(() => {
-    if (user?.id && !hasLoadedRef.current) {
-      hasLoadedRef.current = true;
-      loadApplications();
-    }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSearchQuery(searchInput.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [statusFilter, searchQuery, propertyIdFilter, pageSize]);
-
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      loadApplications();
-    }
-  }, [propertyIdFilter, statusFilter, page, pageSize, searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Update applicationDetails when applications change (after initial load)
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      Promise.all(
-        applications.map(async (a) => {
-          try {
-            const [property, user, documents] = await Promise.all([
-              apiClient.properties.getById(a.propertyId),
-              apiClient.users.getById(a.tenantId) as Promise<UserInfo>,
-              apiClient.userDocuments.getUserDocuments(a.tenantId).catch(() => []),
-            ]);
-            const tenant: TenantInfo = {
-              id: user.id,
-              name: user.name,
-              email: user.email,
-              phone: user.phone,
-              documents,
-            };
-            return { ...a, property, tenant };
-          } catch {
-            return { ...a, property: undefined, tenant: undefined };
-          }
-        })
-      ).then((details) => {
-        const filteredDetails = details.filter(a => a.property);
-        const statusFiltered = filteredDetails.filter(a => {
-          if (statusFilter === 'all') return true;
-          return a.status?.toLowerCase() === statusFilter;
-        });
-        setApplicationDetails(propertyIdFilter ? statusFiltered.filter(a => a.propertyId === propertyIdFilter) : statusFiltered);
+      setApplicationDetails(mapped);
+      setPagination({
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
       });
+      setHasLoadedOnce(true);
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load applications');
+      setHasLoadedOnce(true);
+    } finally {
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  }, [applications, propertyIdFilter, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, beginRequest, propertyIdFilter, page, pageSize, statusFilter, searchQuery]);
+
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    let active = true;
+    if (!propertyIdFilter) {
+      setFilterPropertyTitle(null);
+      return;
+    }
+    apiClient.properties.getById(propertyIdFilter)
+      .then((property) => {
+        if (active) setFilterPropertyTitle(property.title);
+      })
+      .catch(() => {
+        if (active) setFilterPropertyTitle(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [propertyIdFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
+
+  useEffect(() => {
+    if (user?.id) {
+      loadApplications();
+    }
+  }, [user?.id, loadApplications]);
 
   const openTenantProfile = async (applicationId: string) => {
     const application = applicationDetails.find((item) => item.id === applicationId);
@@ -229,7 +238,7 @@ function LandlordApplicationsContent() {
     try {
       await reviewApplication(applicationId);
       showToast('success', 'Application marked as under review');
-      await fetchApplications();
+      await loadApplications();
     } catch (error) {
       showToast('error', 'Failed to update application status');
     } finally {
@@ -244,7 +253,7 @@ function LandlordApplicationsContent() {
     try {
       await shortlistApplication(applicationId);
       showToast('success', 'Application shortlisted');
-      await fetchApplications();
+      await loadApplications();
     } catch (error) {
       showToast('error', 'Failed to shortlist application');
     } finally {
@@ -259,7 +268,7 @@ function LandlordApplicationsContent() {
     try {
       await acceptApplication(applicationId);
       showToast('success', 'Application accepted');
-      await fetchApplications();
+      await loadApplications();
     } catch (error) {
       showToast('error', 'Failed to accept application');
     } finally {
@@ -281,7 +290,7 @@ function LandlordApplicationsContent() {
     try {
       await declineApplication(appToDecline);
       showToast('success', 'Application declined');
-      await fetchApplications();
+      await loadApplications();
     } catch (error) {
       showToast('error', 'Failed to decline application');
     } finally {
@@ -322,7 +331,7 @@ function LandlordApplicationsContent() {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
@@ -380,60 +389,64 @@ function LandlordApplicationsContent() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search applicant, property, or area" aria-label="Search applications" className="pl-9" />
               </div>
-              <div className="flex items-center gap-2">
-                <Select value={String(pageSize)} onChange={(event) => setPageSize(Number(event.target.value))} aria-label="Applications per page" className="w-32">
-                  <option value="10">10 / page</option>
-                  <option value="25">25 / page</option>
-                  <option value="50">50 / page</option>
-                </Select>
+              <div className="text-sm text-muted-foreground" aria-live="polite">
+                {isLoading ? 'Updating…' : `${pagination.total} applications`}
               </div>
             </div>
           </div>
 
           {/* Status Filter */}
-          {!filterPropertyTitle && (
-            <div className="mb-6 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground mr-2">Filter:</span>
-              <Button
-                variant={statusFilter === 'all' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setStatusFilter('all')}
-              >
-                All
-              </Button>
-              <Button
-                variant={statusFilter === 'submitted' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setStatusFilter('submitted')}
-              >
-                Submitted
-              </Button>
-              <Button
-                variant={statusFilter === 'under_review' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setStatusFilter('under_review')}
-              >
-                Under Review
-              </Button>
-              <Button
-                variant={statusFilter === 'shortlisted' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setStatusFilter('shortlisted')}
-              >
-                <Star className="h-3 w-3 mr-1" />
-                Shortlisted
-              </Button>
-              <Button
-                variant={statusFilter === 'selected' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setStatusFilter('selected')}
-              >
-                Selected
-              </Button>
-            </div>
-          )}
+          <div ref={resultsTopRef} className="mb-6 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground mr-2">Filter:</span>
+            <Button
+              variant={statusFilter === 'all' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => updateQueryParams({ status: undefined, page: 1 })}
+            >
+              All
+            </Button>
+            <Button
+              variant={statusFilter === 'submitted' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => updateQueryParams({ status: 'submitted', page: 1 })}
+            >
+              Submitted
+            </Button>
+            <Button
+              variant={statusFilter === 'under_review' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => updateQueryParams({ status: 'under_review', page: 1 })}
+            >
+              Under Review
+            </Button>
+            <Button
+              variant={statusFilter === 'shortlisted' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => updateQueryParams({ status: 'shortlisted', page: 1 })}
+            >
+              <Star className="h-3 w-3 mr-1" />
+              Shortlisted
+            </Button>
+            <Button
+              variant={statusFilter === 'selected' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => updateQueryParams({ status: 'selected', page: 1 })}
+            >
+              Selected
+            </Button>
+          </div>
 
-        {applicationDetails.length === 0 ? (
+        {fetchError ? (
+          <Card className="border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
+              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={loadApplications}>
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        ) : applicationDetails.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
               <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -795,15 +808,19 @@ function LandlordApplicationsContent() {
           </div>
           </>
         )}
-        {pagination.totalPages > 1 && (
-          <nav className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Application pagination">
-            <p className="text-sm text-muted-foreground">Page {pagination.page} of {pagination.totalPages}</p>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || isLoading}><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
-              <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} disabled={page >= pagination.totalPages || isLoading}>Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
-            </div>
-          </nav>
-        )}
+        <Pagination
+          page={pagination.page || page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={pageSize}
+          onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+          onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+          pageSizeOptions={[...APPLICATION_PAGE_SIZES]}
+          itemLabel="applications"
+          isLoading={isLoading}
+          scrollTargetRef={resultsTopRef}
+          ariaLabel="Application pagination"
+        />
       </div>
 
       {/* Applicant Profile Dialog */}
@@ -812,14 +829,19 @@ function LandlordApplicationsContent() {
           {selectedTenantApplication?.tenant && (
             <>
               <DialogHeader className="border-b border-border pb-4">
-                <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
-                    {selectedTenantApplication.tenant.avatarUrl ? <img src={selectedTenantApplication.tenant.avatarUrl} alt={selectedTenantApplication.tenant.name} className="h-full w-full object-cover" /> : <User className="h-7 w-7 text-muted-foreground" />}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
+                      {selectedTenantApplication.tenant.avatarUrl ? <img src={selectedTenantApplication.tenant.avatarUrl} alt={selectedTenantApplication.tenant.name} className="h-full w-full object-cover" /> : <User className="h-7 w-7 text-muted-foreground" />}
+                    </div>
+                    <div className="min-w-0">
+                      <DialogTitle className="truncate text-xl">{selectedTenantApplication.tenant.name}</DialogTitle>
+                      <DialogDescription className="mt-1">Applicant profile for {selectedTenantApplication.property?.title || 'this property'}</DialogDescription>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <DialogTitle className="truncate text-xl">{selectedTenantApplication.tenant.name}</DialogTitle>
-                    <DialogDescription className="mt-1">Applicant profile for {selectedTenantApplication.property?.title || 'this property'}</DialogDescription>
-                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setSelectedTenantApplication(null)} className="shrink-0">
+                    <X className="h-5 w-5" />
+                  </Button>
                 </div>
               </DialogHeader>
               {profileLoading ? (

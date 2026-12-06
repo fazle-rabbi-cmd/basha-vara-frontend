@@ -249,6 +249,7 @@ export interface VisitRequest {
   landlordOtpVerifiedAt?: Date;
   tenantOtpVerifiedAt?: Date;
   visitVerifiedAt?: Date;
+  property?: Property;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -264,6 +265,7 @@ export interface RentalApplication {
   moveInDate?: Date;
   proposedRent?: number;
   verifiedVisitId?: string;
+  property?: Property;
   createdAt: Date;
   updatedAt: Date;
 }

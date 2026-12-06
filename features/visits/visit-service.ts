@@ -6,8 +6,19 @@ import type { LandlordVisitQuery } from '@/lib/api-client';
 
 export const visitService = {
   // Get visit requests for tenant
-  getVisitsByTenant: async (_tenantId: string): Promise<VisitRequest[]> => {
-    return await apiClient.visits.getMyVisits();
+  getVisitsByTenant: async (
+    _tenantId: string,
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+  ): Promise<VisitRequest[]> => {
+    const res = await apiClient.visits.getMyVisits(query);
+    return Array.isArray(res) ? res : res?.data || [];
+  },
+
+  getTenantVisitsPaginated: async (
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+    requestOptions?: { signal?: AbortSignal },
+  ) => {
+    return await apiClient.visits.getMyVisits(query, requestOptions);
   },
 
   // Get visit requests for landlord
@@ -82,7 +93,19 @@ export const useVisits = (arg1?: string, arg2?: string) => {
           totalPages: result.totalPages,
         });
       } else {
-        data = await visitService.getVisitsByTenant(userId);
+        const result = await apiClient.visits.getMyVisits({
+          page: query?.page ?? 1,
+          limit: query?.limit ?? query?.pageSize ?? 25,
+          status: query?.status,
+          search: query?.search,
+        });
+        data = result.data;
+        setPagination({
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          totalPages: result.totalPages,
+        });
       }
       setVisits(data);
       return data;

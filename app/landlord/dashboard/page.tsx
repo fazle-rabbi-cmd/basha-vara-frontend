@@ -32,8 +32,8 @@ export default function LandlordDashboardPage() {
       hasLoadedRef.current = true;
       setIsLoading(true);
       Promise.all([
-        apiClient.properties.getMyProperties()
-          .then(setProperties)
+        apiClient.properties.getMyProperties({ limit: 50 })
+          .then((res) => setProperties(Array.isArray(res) ? res : res.data))
           .catch(() => setProperties([])),
         fetchVisits(),
         fetchApplications(),

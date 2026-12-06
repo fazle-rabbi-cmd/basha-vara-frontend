@@ -15,56 +15,96 @@ import {
   Eye,
   Home,
   RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { Property, ListingStatus } from '@/types';
 import { AdminRoute } from '@/features/auth/protected-route';
+import { Pagination } from '@/components/ui/pagination';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useSearchParams } from 'next/navigation';
 
-export default function AdminPropertiesModerationPage() {
+const ADMIN_PROPERTY_PAGE_SIZES = [10, 20, 50] as const;
+
+function AdminPropertiesModerationContent() {
   const { showToast } = useToast();
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [selectedType, setSelectedType] = useState<string>('all');
+  const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 20,
+    allowedLimits: ADMIN_PROPERTY_PAGE_SIZES,
+  });
 
-  const fetchProperties = async () => {
+  const searchQuery = searchParams.get('search') || '';
+  const statusFilter = searchParams.get('status') || 'all';
+  const selectedType = searchParams.get('type') || 'all';
+
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const fetchProperties = useCallback(async () => {
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
       clearCache();
-      const data = await apiClient.admin.getProperties();
-      setProperties(data);
-    } catch (error) {
+      const res = await apiClient.admin.getProperties(
+        {
+          page,
+          limit,
+          search: searchQuery || undefined,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          propertyType: selectedType === 'all' ? undefined : selectedType,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setProperties(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || !req.isCurrent()) return;
+      const msg = error instanceof Error ? error.message : 'Failed to load properties';
+      setFetchError(msg);
       showToast('error', 'Failed to load properties');
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [beginRequest, page, limit, searchQuery, statusFilter, selectedType, showToast]);
+
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateQueryParams]);
 
   useEffect(() => {
     fetchProperties();
-  }, []);
+  }, [fetchProperties]);
 
-  const filteredProperties = useMemo(() => {
-    return properties.filter((prop) => {
-      const matchesSearch =
-        prop.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prop.area.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prop.address.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === 'all' ? true : prop.status === statusFilter;
-
-      const matchesType =
-        selectedType === 'all' ? true : prop.propertyType === selectedType;
-
-      return matchesSearch && matchesStatus && matchesType;
-    });
-  }, [properties, searchQuery, statusFilter, selectedType]);
+  const filteredProperties = properties;
 
   const handleApprove = async (id: string, title: string) => {
     try {
@@ -117,13 +157,13 @@ export default function AdminPropertiesModerationPage() {
               Refresh
             </Button>
             <Badge variant="outline" className="px-3 py-1 text-sm">
-              Total Catalog: {properties.length}
+              Total Catalog: {pagination.total}
             </Badge>
           </div>
         </div>
 
         {/* Filters and Search */}
-        <Card className="mb-8 border-border/70 shadow-sm">
+        <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
           <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="relative">
@@ -131,8 +171,8 @@ export default function AdminPropertiesModerationPage() {
                 <Input
                   placeholder="Search by title, neighborhood (e.g. Dhanmondi, Gulshan)..."
                   className="pl-9"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                 />
               </div>
 
@@ -140,7 +180,7 @@ export default function AdminPropertiesModerationPage() {
                 <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => updateQueryParams({ status: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="all">All Moderation Statuses</option>
@@ -155,7 +195,7 @@ export default function AdminPropertiesModerationPage() {
                 <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
                 <select
                   value={selectedType}
-                  onChange={(e) => setSelectedType(e.target.value)}
+                  onChange={(e) => updateQueryParams({ type: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="all">All Property Types</option>
@@ -186,6 +226,14 @@ export default function AdminPropertiesModerationPage() {
                 </Card>
               ))}
             </div>
+          ) : fetchError ? (
+            <Card className="p-8 text-center border-destructive/30">
+              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
+              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={fetchProperties}>
+                Try Again
+              </Button>
+            </Card>
           ) : filteredProperties.length === 0 ? (
             <Card className="p-12 text-center border-dashed">
               <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-60" />
@@ -281,8 +329,43 @@ export default function AdminPropertiesModerationPage() {
             ))
           )}
         </div>
+
+        <Pagination
+          page={pagination.page || page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={limit}
+          onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+          onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+          pageSizeOptions={[...ADMIN_PROPERTY_PAGE_SIZES]}
+          itemLabel="properties"
+          isLoading={isLoading}
+          scrollTargetRef={resultsTopRef}
+          ariaLabel="Admin properties pagination"
+        />
       </div>
     </PageLayout>
     </AdminRoute>
+  );
+}
+
+export default function AdminPropertiesModerationPage() {
+  return (
+    <Suspense fallback={
+      <AdminRoute>
+        <PageLayout>
+          <div className="container mx-auto px-4 py-8">
+            <Skeleton className="h-10 w-64 mb-6" />
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="p-6"><Skeleton className="h-20 w-full" /></Card>
+              ))}
+            </div>
+          </div>
+        </PageLayout>
+      </AdminRoute>
+    }>
+      <AdminPropertiesModerationContent />
+    </Suspense>
   );
 }

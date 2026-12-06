@@ -1,55 +1,101 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Calendar, FileText, User, Bell, CheckCircle, Clock, Trash2, Filter, X } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { Calendar, FileText, User, Bell, CheckCircle, Clock, Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { useNotifications } from '@/features/notifications/notification-service';
+import { Pagination } from '@/components/ui/pagination';
+import { notificationService } from '@/features/notifications/notification-service';
 import { useAuth } from '@/features/auth/auth-context';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Notification } from '@/types';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
 type NotificationFilter = 'all' | 'unread' | 'visits' | 'applications' | 'properties';
+const NOTIFICATION_PAGE_SIZES = [10, 20, 50] as const;
 
-export default function NotificationsPage() {
-  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, deleteNotification, isLoading } = useNotifications();
+function NotificationsContent() {
   const { user } = useAuth();
-  const [filter, setFilter] = useState<NotificationFilter>('all');
-  const [localNotifications, setLocalNotifications] = useState<Notification[]>([]);
   const router = useRouter();
-
-  useEffect(() => {
-    fetchNotifications(false);
-  }, [fetchNotifications]);
-
-  useEffect(() => {
-    setLocalNotifications(notifications);
-  }, [notifications]);
-
-  const filteredNotifications = localNotifications.filter((notification) => {
-    switch (filter) {
-      case 'unread':
-        return !notification.isRead;
-      case 'visits':
-        return notification.type.includes('visit');
-      case 'applications':
-        return notification.type.includes('application');
-      case 'properties':
-        return notification.type.includes('property');
-      default:
-        return true;
-    }
+  const searchParams = useSearchParams();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 20,
+    allowedLimits: NOTIFICATION_PAGE_SIZES,
   });
+
+  const rawFilter = searchParams.get('filter');
+  const filter: NotificationFilter =
+    rawFilter === 'unread' || rawFilter === 'visits' || rawFilter === 'applications' || rawFilter === 'properties'
+      ? rawFilter
+      : 'all';
+
+  const [localNotifications, setLocalNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadNotifications = useCallback(async () => {
+    const req = beginRequest();
+    setIsLoading(true);
+    setFetchError(null);
+    try {
+      const [res, unread] = await Promise.all([
+        notificationService.getNotificationsPaginated(
+          {
+            page,
+            limit,
+            unreadOnly: filter === 'unread' ? true : undefined,
+            category: filter !== 'all' && filter !== 'unread' ? filter : undefined,
+          },
+          { signal: req.signal },
+        ),
+        notificationService.getUnreadCount().catch(() => null),
+      ]);
+      if (!req.isCurrent()) return;
+
+      if (res.data.length === 0 && page > 1 && res.total > 0) {
+        updateQueryParams({ page: Math.max(1, res.totalPages || page - 1) }, 'replace');
+        return;
+      }
+
+      setLocalNotifications(res.data);
+      setPagination({
+        page: res.page,
+        limit: res.limit,
+        total: res.total,
+        totalPages: res.totalPages,
+      });
+      if (unread !== null) {
+        setUnreadCount(unread);
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load notifications');
+    } finally {
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
+    }
+  }, [beginRequest, page, limit, filter, updateQueryParams]);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const filteredNotifications = localNotifications;
 
   const handleNotificationClick = async (notification: Notification) => {
     if (!notification.isRead) {
-      await markAsRead(notification.id);
+      await notificationService.markAsRead(notification.id);
       setLocalNotifications((prev) =>
         prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
       );
-      // Refresh unread count from server
-      await fetchUnreadCount();
+      setUnreadCount((prev) => Math.max(0, prev - 1));
     }
 
     // Determine user role for navigation
@@ -70,27 +116,27 @@ export default function NotificationsPage() {
 
   const handleMarkAsRead = async (notificationId: string, event: React.MouseEvent) => {
     event.stopPropagation();
-    await markAsRead(notificationId);
+    await notificationService.markAsRead(notificationId);
     setLocalNotifications((prev) =>
       prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
     );
-    // Refresh unread count from server
-    await fetchUnreadCount();
+    const count = await notificationService.getUnreadCount().catch(() => Math.max(0, unreadCount - 1));
+    setUnreadCount(count);
+    if (filter === 'unread') {
+      await loadNotifications();
+    }
   };
 
   const handleDelete = async (notificationId: string, event: React.MouseEvent) => {
     event.stopPropagation();
-    await deleteNotification(notificationId);
-    setLocalNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-    // Refresh unread count from server
-    await fetchUnreadCount();
+    await notificationService.deleteNotification(notificationId);
+    await loadNotifications();
   };
 
   const handleMarkAllAsRead = async () => {
-    await markAllAsRead();
-    setLocalNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    // Refresh unread count from server
-    await fetchUnreadCount();
+    await notificationService.markAllAsRead();
+    setUnreadCount(0);
+    await loadNotifications();
   };
 
   const getNotificationIcon = (type: string) => {
@@ -171,12 +217,12 @@ export default function NotificationsPage() {
           </p>
         </div>
 
-        <div className="mb-6">
+        <div ref={resultsTopRef} className="mb-6">
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide md:flex-wrap md:overflow-visible md:pb-0">
             <Button
               variant={filter === 'all' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter('all')}
+              onClick={() => updateQueryParams({ filter: undefined, page: 1 })}
               className="flex-shrink-0"
             >
               All
@@ -184,7 +230,7 @@ export default function NotificationsPage() {
             <Button
               variant={filter === 'unread' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter('unread')}
+              onClick={() => updateQueryParams({ filter: 'unread', page: 1 })}
               className="flex-shrink-0"
             >
               Unread {unreadCount > 0 && <Badge variant="error" className="ml-2">{unreadCount}</Badge>}
@@ -192,7 +238,7 @@ export default function NotificationsPage() {
             <Button
               variant={filter === 'visits' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter('visits')}
+              onClick={() => updateQueryParams({ filter: 'visits', page: 1 })}
               className="flex-shrink-0"
             >
               <Calendar className="h-4 w-4 mr-2" />
@@ -201,7 +247,7 @@ export default function NotificationsPage() {
             <Button
               variant={filter === 'applications' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter('applications')}
+              onClick={() => updateQueryParams({ filter: 'applications', page: 1 })}
               className="flex-shrink-0"
             >
               <FileText className="h-4 w-4 mr-2" />
@@ -210,7 +256,7 @@ export default function NotificationsPage() {
             <Button
               variant={filter === 'properties' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter('properties')}
+              onClick={() => updateQueryParams({ filter: 'properties', page: 1 })}
               className="flex-shrink-0"
             >
               <User className="h-4 w-4 mr-2" />
@@ -236,6 +282,14 @@ export default function NotificationsPage() {
           <div className="flex items-center justify-center py-12">
             <Clock className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
+        ) : fetchError ? (
+          <Card className="p-8 text-center border-destructive/30">
+            <AlertCircle className="h-10 w-10 mx-auto mb-3 text-destructive" />
+            <p className="font-medium text-foreground mb-3">{fetchError}</p>
+            <Button variant="outline" size="sm" onClick={loadNotifications}>
+              Try Again
+            </Button>
+          </Card>
         ) : filteredNotifications.length === 0 ? (
           <Card className="p-12 text-center">
             <Bell className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
@@ -245,6 +299,7 @@ export default function NotificationsPage() {
             </p>
           </Card>
         ) : (
+          <>
           <div className="space-y-3">
             {filteredNotifications.map((notification) => (
               <Card
@@ -307,8 +362,34 @@ export default function NotificationsPage() {
               </Card>
             ))}
           </div>
+          <Pagination
+            page={pagination.page || page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            limit={limit}
+            onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+            onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+            pageSizeOptions={[...NOTIFICATION_PAGE_SIZES]}
+            itemLabel="notifications"
+            isLoading={isLoading}
+            scrollTargetRef={resultsTopRef}
+            ariaLabel="Notifications pagination"
+          />
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+export default function NotificationsPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Clock className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    }>
+      <NotificationsContent />
+    </Suspense>
   );
 }

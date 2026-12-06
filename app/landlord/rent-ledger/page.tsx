@@ -1,7 +1,9 @@
 'use client';
 
+import { Suspense } from 'react';
 import { PageLayout } from '@/components/layout/page-layout';
 import { RentLedgerDashboard } from '@/components/features/rent-ledger/rent-ledger-dashboard';
+import { Skeleton } from '@/components/ui/skeleton';
 import { LandlordRoute } from '@/features/auth/protected-route';
 
 export default function LandlordRentLedgerPage() {
@@ -18,7 +20,9 @@ export default function LandlordRentLedgerPage() {
               Track rent payments and utility charges for your properties
             </p>
           </div>
-          <RentLedgerDashboard />
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <RentLedgerDashboard />
+          </Suspense>
         </div>
       </PageLayout>
     </LandlordRoute>

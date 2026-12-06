@@ -7,8 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { Calendar, Clock, MapPin, Check, X, Calendar as CalendarIcon, Search, ImageOff, User, FileText, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, MessageSquare, Video, Shield, Lock, Users, CheckCircle2, Eye, ExternalLink, Download } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
+import { Calendar, Clock, MapPin, Check, X, Calendar as CalendarIcon, Search, ImageOff, User, FileText, ChevronDown, ChevronUp, MessageSquare, Video, Shield, Lock, Users, CheckCircle2, Eye, ExternalLink, Download, AlertCircle } from 'lucide-react';
 import { UserContactDisplay } from '@/components/shared/user-contact-display';
 import { VideoCallDialog } from '@/components/features/video-call/video-call-dialog';
 import { OtpVerificationDialog } from '@/components/features/visit/otp-verification-dialog';
@@ -20,6 +20,7 @@ import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { VisitRequest, Property } from '@/types';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
+import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
 interface TenantInfo {
   id: string;
@@ -53,32 +54,44 @@ interface TenantInfo {
     homeDistrict?: string;
   };
 }
-import { useEffect, useState, useRef, Suspense, Fragment } from 'react';
+import { useEffect, useState, useRef, useCallback, Suspense, Fragment } from 'react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { LandlordRoute } from '@/features/auth/protected-route';
 import { useSearchParams } from 'next/navigation';
 
+const VISIT_PAGE_SIZES = [10, 25, 50] as const;
+
 function LandlordVisitsContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const propertyIdFilter = searchParams.get('propertyId');
-  const { fetchVisits, pagination, acceptVisit, declineVisit } = useVisits(user?.id || '', 'landlord');
+  const { acceptVisit, declineVisit } = useVisits(user?.id || '', 'landlord');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const { beginRequest } = useLatestRequest();
+  const { page, limit: pageSize, updateQueryParams } = usePaginationUrlSync({
+    defaultPage: 1,
+    defaultLimit: 25,
+    allowedLimits: VISIT_PAGE_SIZES,
+  });
+
+  const statusFilter = searchParams.get('status') || 'all';
+  const searchQuery = searchParams.get('search') || '';
+
   const [visitDetails, setVisitDetails] = useState<Array<VisitRequest & { property?: Property; tenant?: TenantInfo }>>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [declineDialogOpen, setDeclineDialogOpen] = useState(false);
   const [visitToDecline, setVisitToDecline] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [filterPropertyTitle, setFilterPropertyTitle] = useState<string | null>(null);
   const [expandedVisitIds, setExpandedVisitIds] = useState<Set<string>>(new Set());
   const [detailLoadingIds, setDetailLoadingIds] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState(searchQuery);
   const [videoCallDialogOpen, setVideoCallDialogOpen] = useState(false);
   const [selectedVisitId, setSelectedVisitId] = useState<string | null>(null);
   const [otpDialogOpen, setOtpDialogOpen] = useState(false);
@@ -87,21 +100,45 @@ function LandlordVisitsContent() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [previewDocument, setPreviewDocument] = useState<any>(null);
 
-  const loadVisits = async () => {
+  const loadVisits = useCallback(async () => {
+    if (!user?.id) return;
+    const req = beginRequest();
     setIsLoading(true);
+    setFetchError(null);
     try {
-      const currentVisits = await fetchVisits({
-        page,
-        pageSize,
-        status: statusFilter === 'all' ? undefined : statusFilter as 'pending' | 'accepted' | 'declined' | 'completed' | 'cancelled' | 'expired',
-        search: searchQuery || undefined,
-        propertyId: propertyIdFilter || undefined,
+      const result = await apiClient.visits.getLandlordVisits(
+        {
+          page,
+          pageSize,
+          status: statusFilter === 'all' ? undefined : (statusFilter as 'pending' | 'accepted' | 'declined' | 'completed' | 'cancelled' | 'expired'),
+          search: searchQuery || undefined,
+          propertyId: propertyIdFilter || undefined,
+        },
+        { signal: req.signal },
+      );
+      if (!req.isCurrent()) return;
+      setVisitDetails(result.data as any);
+      setPagination({
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
       });
-      setVisitDetails(currentVisits);
+      setHasLoadedOnce(true);
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || !req.isCurrent()) return;
+      setFetchError(err instanceof Error ? err.message : 'Failed to load visit requests');
+      setHasLoadedOnce(true);
     } finally {
-      setIsLoading(false);
+      if (req.isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [user?.id, beginRequest, page, pageSize, statusFilter, searchQuery, propertyIdFilter]);
+
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   useEffect(() => {
     let active = true;
@@ -122,17 +159,17 @@ function LandlordVisitsContent() {
   }, [propertyIdFilter]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSearchQuery(searchInput.trim()), 300);
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchQuery) return;
+      updateQueryParams({ search: next || undefined, page: 1 }, 'replace');
+    }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [statusFilter, searchQuery, propertyIdFilter, pageSize]);
+  }, [searchInput, searchQuery, updateQueryParams]);
 
   useEffect(() => {
     if (user?.id) loadVisits();
-  }, [user?.id, page, pageSize, statusFilter, searchQuery, propertyIdFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, loadVisits]);
 
   const handleAcceptVisit = async (visitId: string) => {
     setIsProcessing(true);
@@ -209,7 +246,7 @@ function LandlordVisitsContent() {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
-  if (isLoading) {
+  if (isLoading && !hasLoadedOnce) {
     return (
       <PageLayout>
         <div className="container mx-auto px-4 py-8">
@@ -273,22 +310,13 @@ function LandlordVisitsContent() {
                   className="pl-9"
                 />
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Select
-                  value={String(pageSize)}
-                  onChange={(event) => setPageSize(Number(event.target.value))}
-                  aria-label="Requests per page"
-                  className="w-full sm:w-32"
-                >
-                  <option value="10">10 / page</option>
-                  <option value="25">25 / page</option>
-                  <option value="50">50 / page</option>
-                </Select>
+              <div className="text-sm text-muted-foreground" aria-live="polite">
+                {isLoading ? 'Updating…' : `${pagination.total} visit requests`}
               </div>
             </div>
           </div>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter visit requests by status">
+          <div ref={resultsTopRef} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter visit requests by status">
             <span className="mr-2 text-sm text-muted-foreground">Filter:</span>
             {[
               ['all', 'All'],
@@ -304,7 +332,7 @@ function LandlordVisitsContent() {
                 type="button"
                 variant={statusFilter === value ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setStatusFilter(value)}
+                onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
                 aria-pressed={statusFilter === value}
               >
                 {label}
@@ -312,16 +340,17 @@ function LandlordVisitsContent() {
             ))}
           </div>
 
-          <div className="mb-3 flex items-center justify-between text-sm text-muted-foreground" aria-live="polite">
-            <span>
-              {pagination.total === 0
-                ? 'No requests found'
-                : `Showing ${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, pagination.total)} of ${pagination.total} requests`}
-            </span>
-            {isLoading && <span>Updating…</span>}
-          </div>
-
-        {visitDetails.length === 0 ? (
+        {fetchError ? (
+          <Card className="border-destructive/30">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
+              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
+              <Button variant="outline" size="sm" onClick={loadVisits}>
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        ) : visitDetails.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
               <CalendarIcon className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -746,59 +775,19 @@ function LandlordVisitsContent() {
           </>
         )}
 
-        {pagination.totalPages > 1 && (
-          <nav
-            className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
-            aria-label="Visit request pagination"
-          >
-            <p className="text-sm text-muted-foreground">
-              Page {pagination.page} of {pagination.totalPages}
-            </p>
-            <div className="flex items-center justify-between gap-2 sm:justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={page <= 1 || isLoading}
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="mr-1 h-4 w-4" />
-                Previous
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: pagination.totalPages }, (_, index) => index + 1)
-                  .filter((pageNumber) => pageNumber === 1 || pageNumber === pagination.totalPages || Math.abs(pageNumber - page) <= 1)
-                  .map((pageNumber, index, visiblePages) => (
-                    <span key={pageNumber} className="flex items-center gap-1">
-                      {index > 0 && pageNumber - visiblePages[index - 1] > 1 && (
-                        <span className="px-1 text-muted-foreground">…</span>
-                      )}
-                      <Button
-                        variant={page === pageNumber ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => setPage(pageNumber)}
-                        disabled={isLoading}
-                        aria-current={page === pageNumber ? 'page' : undefined}
-                        className="h-9 w-9 p-0"
-                      >
-                        {pageNumber}
-                      </Button>
-                    </span>
-                  ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
-                disabled={page >= pagination.totalPages || isLoading}
-                aria-label="Next page"
-              >
-                Next
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </div>
-          </nav>
-        )}
+        <Pagination
+          page={pagination.page || page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={pageSize}
+          onPageChange={(nextPage) => updateQueryParams({ page: nextPage })}
+          onLimitChange={(nextLimit) => updateQueryParams({ limit: nextLimit, page: 1 })}
+          pageSizeOptions={[...VISIT_PAGE_SIZES]}
+          itemLabel="requests"
+          isLoading={isLoading}
+          scrollTargetRef={resultsTopRef}
+          ariaLabel="Visit request pagination"
+        />
       </div>
 
       {/* Tenant Profile Dialog */}
@@ -807,20 +796,25 @@ function LandlordVisitsContent() {
           {selectedTenantVisit?.tenant && (
             <>
               <DialogHeader className="border-b border-border pb-4">
-                <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
-                    {selectedTenantVisit.tenant.avatarUrl ? (
-                      <img src={selectedTenantVisit.tenant.avatarUrl} alt={selectedTenantVisit.tenant.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <User className="h-7 w-7 text-muted-foreground" />
-                    )}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
+                      {selectedTenantVisit.tenant.avatarUrl ? (
+                        <img src={selectedTenantVisit.tenant.avatarUrl} alt={selectedTenantVisit.tenant.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <User className="h-7 w-7 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <DialogTitle className="truncate text-xl">{selectedTenantVisit.tenant.name}</DialogTitle>
+                      <DialogDescription className="mt-1">
+                        Tenant profile for {selectedTenantVisit.property?.title || 'this property'}
+                      </DialogDescription>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <DialogTitle className="truncate text-xl">{selectedTenantVisit.tenant.name}</DialogTitle>
-                    <DialogDescription className="mt-1">
-                      Tenant profile for {selectedTenantVisit.property?.title || 'this property'}
-                    </DialogDescription>
-                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setSelectedTenantVisit(null)} className="shrink-0">
+                    <X className="h-5 w-5" />
+                  </Button>
                 </div>
               </DialogHeader>
 

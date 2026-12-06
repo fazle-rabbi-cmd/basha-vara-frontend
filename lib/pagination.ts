@@ -151,7 +151,7 @@ export function scrollToElementTop(
   if (typeof window === 'undefined') return;
   const prefersReducedMotion =
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    Boolean(window.matchMedia('(prefers-reduced-motion: reduce)')?.matches);
   const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
 
   if (element) {

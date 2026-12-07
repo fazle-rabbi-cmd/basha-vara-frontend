@@ -33,6 +33,7 @@ import { ListingStatus, Property } from '@/types';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { useTranslations } from '@/i18n';
 
 const LocationPicker = dynamicImport(() => import('@/components/shared/location-picker').then(mod => ({ default: mod.LocationPicker })), {
   ssr: false,
@@ -89,6 +90,7 @@ function LandlordPropertiesContent() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
+  const t = useTranslations();
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const { beginRequest } = useLatestRequest();
   const { page, limit, updateQueryParams } = usePaginationUrlSync({
@@ -142,8 +144,8 @@ function LandlordPropertiesContent() {
       setHasLoadedOnce(true);
     } catch (error: any) {
       if (error?.name === 'AbortError' || !req.isCurrent()) return;
-      setFetchError(error instanceof Error ? error.message : 'Failed to load properties');
-      showToast('error', 'Failed to load properties');
+      setFetchError(error instanceof Error ? error.message : t.common.toasts.failedToLoad);
+      showToast('error', t.common.toasts.failedToLoad);
       setHasLoadedOnce(true);
     } finally {
       if (req.isCurrent()) {
@@ -223,7 +225,7 @@ function LandlordPropertiesContent() {
       setEditingPropertyId(propertyId);
       setIsDialogOpen(true);
     } catch (error) {
-      showToast('error', 'Failed to load property details');
+      showToast('error', t.common.landlord.failedToLoadProperty);
     }
   };
 
@@ -240,11 +242,11 @@ function LandlordPropertiesContent() {
   const handleCreateProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.rent || !formData.address || !formData.area) {
-      showToast('error', 'Please fill in all required fields.');
+      showToast('error', t.common.landlord.fillRequiredFields);
       return;
     }
     if (formData.lat === null || formData.lng === null) {
-      showToast('error', 'Select the property location on the map before continuing.');
+      showToast('error', t.common.landlord.selectLocation);
       return;
     }
 
@@ -293,9 +295,9 @@ function LandlordPropertiesContent() {
 
       setCreatedPropertyId(newProp.id);
       setProperties((prev) => [newProp, ...prev]);
-      showToast('success', `Property created! Now upload photos.`);
+      showToast('success', t.common.landlord.propertyCreated);
     } catch (err: any) {
-      showToast('error', err.message || 'Failed to create listing.');
+      showToast('error', err.message || t.common.landlord.failedToCreate);
     } finally {
       setIsSubmitting(false);
     }
@@ -316,9 +318,9 @@ function LandlordPropertiesContent() {
       setCreatedPropertyId(null);
       setEditingPropertyId(null);
       await loadProperties();
-      showToast('success', formData.status === 'available' ? 'Property published successfully!' : 'Property listing saved successfully!');
+      showToast('success', formData.status === 'available' ? t.common.landlord.propertyPublished : t.common.landlord.propertySaved);
     } catch (err: any) {
-      showToast('error', err.message || 'Failed to complete property listing.');
+      showToast('error', err.message || t.common.landlord.failedToComplete);
     } finally {
       setIsSubmitting(false);
     }
@@ -327,7 +329,7 @@ function LandlordPropertiesContent() {
   const handleUpdateProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPropertyId || !formData.title || !formData.rent || !formData.address || !formData.area) {
-      showToast('error', 'Please fill in all required fields.');
+      showToast('error', t.common.landlord.fillRequiredFields);
       return;
     }
 
@@ -382,9 +384,9 @@ function LandlordPropertiesContent() {
       });
       setPropertyPhotos([]);
       setEditingPropertyId(null);
-      showToast('success', 'Property updated successfully!');
+      showToast('success', t.common.landlord.propertyUpdated);
     } catch (err: any) {
-      showToast('error', err.message || 'Failed to update property.');
+      showToast('error', err.message || t.common.landlord.failedToUpdate);
     } finally {
       setIsSubmitting(false);
     }
@@ -417,20 +419,20 @@ function LandlordPropertiesContent() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8">
               <div className="min-w-0">
                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1 break-words">
-                  My Property Portfolio
+                  {t.common.landlord.myPropertyPortfolio}
                 </h1>
                 <p className="text-muted-foreground text-sm">
-                  Manage your residential listings, review statuses, and track active tenant interest.
+                  {t.common.landlord.myPropertyPortfolioDesc}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <Button variant="outline" size="sm" onClick={loadProperties} disabled={isLoading} className="hidden sm:flex">
                   <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  Refresh
+                  {t.common.landlord.refresh}
                 </Button>
                 <Button onClick={() => setIsDialogOpen(true)} className="flex-1 sm:flex-none">
                   <Plus className="h-5 w-5 mr-2" />
-                  Add Property
+                  {t.common.landlord.addProperty}
                 </Button>
               </div>
             </div>
@@ -441,8 +443,8 @@ function LandlordPropertiesContent() {
                 <Input
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search listings by title or area..."
-                  aria-label="Search my properties"
+                  placeholder={t.common.landlord.searchListings}
+                  aria-label={t.common.landlord.searchMyProperties}
                   className="pl-9"
                 />
               </div>
@@ -455,7 +457,7 @@ function LandlordPropertiesContent() {
                     variant={statusFilter === status ? 'default' : 'outline'}
                     onClick={() => updateQueryParams({ status: status === 'all' ? undefined : status, page: 1 })}
                   >
-                    {status === 'all' ? 'All' : status === 'available' ? 'Published' : status.charAt(0).toUpperCase() + status.slice(1)}
+                    {status === 'all' ? t.common.landlord.statusAll : status === 'available' ? t.common.landlord.statusPublished : status === 'paused' ? t.common.landlord.statusPaused : status === 'draft' ? t.common.landlord.statusDraft : status === 'rented' ? t.common.landlord.statusRented : t.common.landlord.statusArchived}
                   </Button>
                 ))}
               </div>
@@ -467,7 +469,7 @@ function LandlordPropertiesContent() {
                   <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
                   <p className="font-medium text-foreground mb-3">{fetchError}</p>
                   <Button variant="outline" size="sm" onClick={loadProperties}>
-                    Try Again
+                    {t.common.landlord.tryAgain}
                   </Button>
                 </CardContent>
               </Card>
@@ -476,12 +478,12 @@ function LandlordPropertiesContent() {
                 <CardContent className="p-6 sm:p-12 text-center">
                   <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-2">
-                    {searchQuery || statusFilter !== 'all' ? 'No matching properties found' : 'No properties listed yet'}
+                    {searchQuery || statusFilter !== 'all' ? t.common.landlord.noMatchingProperties : t.common.landlord.noPropertiesListed}
                   </h2>
                   <p className="text-muted-foreground mb-6">
                     {searchQuery || statusFilter !== 'all'
-                      ? 'Try adjusting your search or filter status'
-                      : 'Start by adding your first property to reach verified prospective tenants'}
+                      ? t.common.landlord.tryAdjustingSearch
+                      : t.common.landlord.startByAddingProperty}
                   </p>
                   {(searchQuery || statusFilter !== 'all') && (
                     <Button
@@ -491,7 +493,7 @@ function LandlordPropertiesContent() {
                         updateQueryParams({ search: undefined, status: undefined, page: 1 });
                       }}
                     >
-                      Clear Filters
+                      {t.common.landlord.clearFilters}
                     </Button>
                   )}
                 </CardContent>
@@ -541,19 +543,19 @@ function LandlordPropertiesContent() {
             {editingPropertyId ? (
               <>
                 <DialogHeader className="text-left">
-                  <DialogTitle>Edit Property</DialogTitle>
+                  <DialogTitle>{t.common.landlord.editProperty}</DialogTitle>
                   <DialogDescription>
-                    Update property details and rent terms.
+                    {t.common.landlord.updatePropertyDetails}
                   </DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleUpdateProperty} className="space-y-4 py-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="title">Property Title *</Label>
+                    <Label htmlFor="title">{t.common.landlord.propertyTitle}</Label>
                     <Input
                       id="title"
                       className={inputMobileClass}
-                      placeholder="e.g. Modern 3-Bedroom Flat in Dhanmondi Road 8A"
+                      placeholder={t.common.landlord.propertyTitlePlaceholder}
                       value={formData.title}
                       onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                       required
@@ -562,7 +564,7 @@ function LandlordPropertiesContent() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="rent">Monthly Rent (৳) *</Label>
+                      <Label htmlFor="rent">{t.common.landlord.monthlyRent}</Label>
                       <Input
                         id="rent"
                         type="number"
@@ -576,7 +578,7 @@ function LandlordPropertiesContent() {
                       />
                     </div>
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="deposit">Security Deposit (৳)</Label>
+                      <Label htmlFor="deposit">{t.common.landlord.securityDeposit}</Label>
                       <Input
                         id="deposit"
                         type="number"
@@ -591,7 +593,7 @@ function LandlordPropertiesContent() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="availableFrom">Available From *</Label>
+                    <Label htmlFor="availableFrom">{t.common.landlord.availableFrom}</Label>
                     <Input
                       id="availableFrom"
                       type="date"
@@ -601,13 +603,13 @@ function LandlordPropertiesContent() {
                       required
                     />
                     <p className="text-xs text-muted-foreground">
-                      When will this property be ready for tenants to move in?
+                      {t.common.landlord.availableFromHint}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="bedrooms">Bedrooms</Label>
+                      <Label htmlFor="bedrooms">{t.common.landlord.bedrooms}</Label>
                       <Input
                         id="bedrooms"
                         type="number"
@@ -619,7 +621,7 @@ function LandlordPropertiesContent() {
                       />
                     </div>
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="bathrooms">Bathrooms</Label>
+                      <Label htmlFor="bathrooms">{t.common.landlord.bathrooms}</Label>
                       <Input
                         id="bathrooms"
                         type="number"
@@ -631,7 +633,7 @@ function LandlordPropertiesContent() {
                       />
                     </div>
                     <div className="space-y-1.5 min-w-0 col-span-2 sm:col-span-1">
-                      <Label htmlFor="size">Size (sqft)</Label>
+                      <Label htmlFor="size">{t.common.landlord.size}</Label>
                       <Input
                         id="size"
                         type="number"
@@ -646,26 +648,26 @@ function LandlordPropertiesContent() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="floor">Floor Level</Label>
+                      <Label htmlFor="floor">{t.common.landlord.floorLevel}</Label>
                       <Input
                         id="floor"
                         type="number"
                         inputMode="numeric"
                         min={0}
-                        placeholder="e.g. 4 (4th floor)"
+                        placeholder={t.common.landlord.floorLevelPlaceholder}
                         className={inputMobileClass}
                         value={formData.floor}
                         onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1.5 min-w-0">
-                      <Label htmlFor="totalFloors">Total Floors in Building</Label>
+                      <Label htmlFor="totalFloors">{t.common.landlord.totalFloors}</Label>
                       <Input
                         id="totalFloors"
                         type="number"
                         inputMode="numeric"
                         min={1}
-                        placeholder="e.g. 7"
+                        placeholder={t.common.landlord.totalFloorsPlaceholder}
                         className={inputMobileClass}
                         value={formData.totalFloors}
                         onChange={(e) => setFormData({ ...formData, totalFloors: e.target.value })}

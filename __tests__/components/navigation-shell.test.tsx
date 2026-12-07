@@ -111,9 +111,9 @@ describe('Navigation and application shell components', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
       expect(onToggleCollapse).toHaveBeenCalledTimes(1);
 
-      const toggleSubmenuButtons = screen.getAllByRole('button', { name: 'Toggle My Properties submenu' });
+      const toggleSubmenuButtons = screen.getAllByRole('button', { name: 'Toggle Settings submenu' });
       fireEvent.click(toggleSubmenuButtons[0]);
-      expect(screen.getAllByRole('link', { name: 'Add Property' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('link', { name: 'Contact Privacy' }).length).toBeGreaterThan(0);
     });
 
     it('renders tooltips in collapsed mode and closes mobile drawer on Escape', () => {
@@ -157,7 +157,7 @@ describe('Navigation and application shell components', () => {
   });
 
   describe('DashboardHeader and PublicNavbar', () => {
-    it('renders breadcrumbs, search form, unread chat count, language toggle, and mobile trigger in DashboardHeader', () => {
+    it('renders breadcrumbs, unread chat count, language toggle, and mobile trigger in DashboardHeader', () => {
       mockPathname = '/landlord/rent-ledger';
       const onMobileMenuOpen = vi.fn();
       render(<DashboardHeader onMobileMenuOpen={onMobileMenuOpen} />);
@@ -169,13 +169,11 @@ describe('Navigation and application shell components', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
       expect(onMobileMenuOpen).toHaveBeenCalledTimes(1);
 
-      const searchInput = screen.getByPlaceholderText('Search homes, areas...');
-      fireEvent.change(searchInput, { target: { value: 'Dhanmondi' } });
-      fireEvent.submit(searchInput.closest('form')!);
-      expect(mockPush).toHaveBeenCalledWith('/properties?search=Dhanmondi');
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle language' }));
+      expect(mockToggleLocale).toHaveBeenCalledTimes(1);
     });
 
-    it('renders PublicNavbar for guests and mobile language toggle cleanly', () => {
+    it('renders PublicNavbar for guests and language toggle cleanly', () => {
       mockPathname = '/properties';
       mockIsAuthenticated = false;
       mockUser = null;
@@ -187,7 +185,7 @@ describe('Navigation and application shell components', () => {
       expect(screen.getAllByRole('link', { name: 'Sign In' }).length).toBeGreaterThan(0);
 
       const langButtons = screen.getAllByRole('button', { name: 'Toggle language' });
-      expect(langButtons.length).toBeGreaterThanOrEqual(2);
+      expect(langButtons.length).toBeGreaterThanOrEqual(1);
       fireEvent.click(langButtons[0]);
       expect(mockToggleLocale).toHaveBeenCalledTimes(1);
     });

@@ -61,21 +61,24 @@ describe('navigation-config', () => {
     expect(isHrefActive('/settings?tab=documents', '/settings', '', true)).toBe(false);
     expect(isHrefActive('/settings?tab=documents', '/settings', 'tab=documents', true)).toBe(true);
 
-    const propertiesParent = getNavItemsForRole('landlord').find((i) => i.href === '/landlord/properties')!;
-    expect(isNavItemActive(propertiesParent, '/landlord/properties/new', '')).toBe(true);
+    const settingsParent = getNavItemsForRole('landlord').find((i) => i.href === '/settings')!;
+    expect(isNavItemActive(settingsParent, '/landlord/settings/contact-privacy', '')).toBe(true);
   });
 
   it('generates contextual header actions and hierarchical breadcrumbs', () => {
-    expect(PUBLIC_NAV_ITEMS.length).toBeGreaterThanOrEqual(4);
+    expect(PUBLIC_NAV_ITEMS.map((item) => item.href)).toEqual(['/', '/properties']);
     expect(getHeaderActionForRole('landlord', '/landlord/dashboard')?.href).toBe('/landlord/properties/new');
     expect(getHeaderActionForRole('landlord', '/landlord/properties/new')).toBeNull();
     expect(getHeaderActionForRole('tenant', '/tenant/dashboard')?.href).toBe('/properties');
 
-    const landlordNewBreadcrumbs = getBreadcrumbsForPath('/landlord/properties/new', { role: 'landlord', roles: ['landlord'] });
-    expect(landlordNewBreadcrumbs).toEqual([
+    const landlordSettingsBreadcrumbs = getBreadcrumbsForPath('/landlord/settings/contact-privacy', {
+      role: 'landlord',
+      roles: ['landlord'],
+    });
+    expect(landlordSettingsBreadcrumbs).toEqual([
       { label: 'Landlord', href: '/landlord/dashboard' },
-      { label: 'My Properties', href: '/landlord/properties' },
-      { label: 'Add Property', isCurrent: true },
+      { label: 'Settings', href: '/settings' },
+      { label: 'Contact Privacy', isCurrent: true },
     ]);
 
     const adminUsersBreadcrumbs = getBreadcrumbsForPath('/admin/users', { role: 'admin', roles: ['admin'] });

@@ -497,21 +497,21 @@ function SettingsPageContent() {
                   {completionPercentage === 100 && (
                     <div className="flex items-center gap-1 text-emerald-600 mt-2">
                       <CheckCircle2 className="h-4 w-4" />
-                      <span className="text-sm font-semibold">Complete!</span>
+                      <span className="text-sm font-semibold">{t.common.forms.complete}</span>
                     </div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <TrendingUp className="h-5 w-5 text-primary" />
-                    <h3 className="text-lg font-semibold text-foreground">Profile Completion</h3>
+                    <h3 className="text-lg font-semibold text-foreground">{t.common.forms.profileCompletion}</h3>
                   </div>
                   <p className="text-sm text-muted-foreground mb-3">
-                    Complete your profile to increase visibility and get better matches
+                    {t.common.forms.completeYourProfile}
                   </p>
                   {completionPercentage < 100 && (
                     <div className="text-sm">
-                      <div className="text-muted-foreground mb-2">Still missing:</div>
+                      <div className="text-muted-foreground mb-2">{t.common.forms.stillMissing}</div>
                       <div className="flex flex-wrap gap-1">
                         {completionDetails.missing.slice(0, showAllMissing ? undefined : 3).map((item) => (
                           <Badge key={item} variant="outline" className="text-xs">
@@ -524,7 +524,7 @@ function SettingsPageContent() {
                             className="text-xs cursor-pointer hover:bg-primary/10"
                             onClick={() => setShowAllMissing(!showAllMissing)}
                           >
-                            {showAllMissing ? 'Show less' : `+${completionDetails.missing.length - 3} more`}
+                            {showAllMissing ? t.common.forms.showLess : `+${completionDetails.missing.length - 3} ${t.common.forms.showMore}`}
                           </Badge>
                         )}
                       </div>
@@ -545,7 +545,7 @@ function SettingsPageContent() {
                     onClick={() => setMenuCollapsed(!menuCollapsed)}
                     className="lg:hidden w-full flex items-center justify-between px-4 py-2 mb-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
                   >
-                    <span>Menu</span>
+                    <span>{t.common.forms.menu}</span>
                     {menuCollapsed ? (
                       <ChevronDown className="h-4 w-4" />
                     ) : (
@@ -611,16 +611,16 @@ function SettingsPageContent() {
                             disabled={isUploadingPhoto}
                           >
                             <Camera className="h-4 w-4 mr-2" />
-                            {isUploadingPhoto ? 'Uploading...' : 'Change Photo'}
+                            {isUploadingPhoto ? t.common.forms.uploading : t.common.forms.changePhoto}
                           </Button>
                           <p className="text-xs text-muted-foreground mt-1">
-                            JPG, PNG or GIF. Max 2MB
+                            {t.common.forms.uploadPhotoHint}
                           </p>
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="fullName">Full Name</Label>
+                        <Label htmlFor="fullName">{t.common.forms.fullName}</Label>
                         <div className="relative">
                           <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -634,7 +634,7 @@ function SettingsPageContent() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
+                        <Label htmlFor="email">{t.common.forms.email}</Label>
                         <div className="relative">
                           <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -645,11 +645,11 @@ function SettingsPageContent() {
                             disabled
                           />
                         </div>
-                        <p className="text-xs text-muted-foreground">Email cannot be changed</p>
+                        <p className="text-xs text-muted-foreground">{t.common.forms.emailCannotBeChanged}</p>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Phone Number</Label>
+                        <Label htmlFor="phone">{t.common.forms.phoneNumber}</Label>
                         <div className="relative">
                           <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -658,38 +658,38 @@ function SettingsPageContent() {
                             value={profileData.phone}
                             onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
                             className="pl-10"
-                            placeholder="+880 1XXX-XXXXXX"
+                            placeholder={t.common.forms.phonePlaceholder}
                           />
                         </div>
                       </div>
 
                       {user?.roles?.includes('landlord') && (
                         <div className="space-y-2">
-                          <Label htmlFor="homeDistrict">Home District</Label>
+                          <Label htmlFor="homeDistrict">{t.common.forms.homeDistrict}</Label>
                           <Input
                             id="homeDistrict"
                             value={profileData.homeDistrict}
                             onChange={(e) => setProfileData({ ...profileData, homeDistrict: e.target.value })}
-                            placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                            placeholder={t.common.forms.homeDistrictPlaceholder}
                           />
                         </div>
                       )}
 
                       {user?.roles?.includes('landlord') && (
                         <div className="space-y-2">
-                          <Label htmlFor="bio">Bio</Label>
+                          <Label htmlFor="bio">{t.common.forms.bio}</Label>
                           <Input
                             id="bio"
                             value={bio}
                             onChange={(e) => setBio(e.target.value)}
-                            placeholder="Tell tenants about yourself and your properties"
+                            placeholder={t.common.forms.bioPlaceholder}
                           />
                         </div>
                       )}
 
                       <Button type="submit" className="w-full" disabled={isSaving}>
                         <Save className="h-4 w-4 mr-2" />
-                        {isSaving ? 'Saving...' : 'Save Changes'}
+                        {isSaving ? t.common.forms.saving : t.common.forms.saveChanges}
                       </Button>
                     </form>
                   </CardContent>
@@ -707,17 +707,17 @@ function SettingsPageContent() {
                 <>
                   <div className="bg-muted p-4 rounded-lg mb-6">
                     <p className="text-sm text-muted-foreground mb-2">
-                      <strong>Why upload documents to your profile?</strong>
+                      <strong>{t.common.forms.whyUploadDocuments}</strong>
                     </p>
                     <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
-                      <li>Upload once, use for all applications</li>
-                      <li>Landlords can review your documents before you apply</li>
-                      <li>Increases your chances of getting shortlisted</li>
-                      <li>Industry-standard practice on platforms like Zillow and Apartments.com</li>
+                      <li>{t.common.forms.uploadOnce}</li>
+                      <li>{t.common.forms.landlordsCanReview}</li>
+                      <li>{t.common.forms.increasesChances}</li>
+                      <li>{t.common.forms.industryStandard}</li>
                     </ul>
                     <div className="mt-3 pt-3 border-t border-border">
                       <p className="text-xs text-muted-foreground">
-                        <strong>Required for profile completion:</strong> Government ID and Proof of Income. Other documents are optional but can strengthen your application.
+                        <strong>{t.common.forms.requiredForCompletion}</strong>
                       </p>
                     </div>
                   </div>
@@ -727,11 +727,11 @@ function SettingsPageContent() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <ShieldCheck className="h-5 w-5 text-primary" />
-                          Government ID
-                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
+                          {t.common.forms.governmentId}
+                          <Badge variant="secondary" className="ml-auto text-xs">{t.common.forms.required}</Badge>
                         </CardTitle>
                         <CardDescription>
-                          Passport, National ID, or Driver's License
+                          {t.common.forms.governmentIdDesc}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -743,11 +743,11 @@ function SettingsPageContent() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <DollarSign className="h-5 w-5 text-primary" />
-                          Proof of Income
-                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
+                          {t.common.forms.proofOfIncome}
+                          <Badge variant="secondary" className="ml-auto text-xs">{t.common.forms.required}</Badge>
                         </CardTitle>
                         <CardDescription>
-                          Pay stubs, bank statements, or employment letter
+                          {t.common.forms.proofOfIncomeDesc}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>

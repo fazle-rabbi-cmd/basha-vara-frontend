@@ -34,6 +34,7 @@ import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indicator';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useTranslations } from '@/i18n';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 const LocationPicker = dynamicImport(() => import('@/components/shared/location-picker').then(mod => ({ default: mod.LocationPicker })), {
   ssr: false,
@@ -177,6 +178,10 @@ function LandlordPropertiesContent() {
       loadProperties();
     }
   }, [user?.id, loadProperties]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/properties')) void loadProperties();
+  }), [loadProperties]);
 
   const handleEditProperty = async (propertyId: string) => {
     try {

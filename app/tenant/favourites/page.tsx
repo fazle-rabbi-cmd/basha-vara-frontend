@@ -7,7 +7,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { ArrowRight, Heart, RefreshCw, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { Property } from '@/types';
 import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
@@ -19,7 +19,7 @@ const FAVOURITE_PAGE_SIZES = [12, 24, 48] as const;
 
 function TenantFavouritesContent() {
   const { user } = useAuth();
-  const { toggleFavourite } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite } = useFavourites();
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const { beginRequest } = useLatestRequest();
   const { page, limit, updateQueryParams } = usePaginationUrlSync({

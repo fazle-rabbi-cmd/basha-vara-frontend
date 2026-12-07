@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useVisits } from '@/features/visits/visit-service';
 import { useApplications } from '@/features/applications/application-service';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
 import { apiClient } from '@/lib/api-client';
@@ -19,7 +19,7 @@ export default function TenantDashboardPage() {
   const { user } = useAuth();
   const { visits, fetchVisits } = useVisits(user?.id || '', 'tenant');
   const { applications, fetchApplications } = useApplications(user?.id || '', 'tenant');
-  const { favourites, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const { favourites, isLoading: isFavouritesLoading } = useFavourites();
   const t = useTranslations();
   const [isLoading, setIsLoading] = useState(true);
   const [visitsWithProperties, setVisitsWithProperties] = useState<any[]>([]);
@@ -32,12 +32,11 @@ export default function TenantDashboardPage() {
       Promise.all([
         fetchVisits(),
         fetchApplications(),
-        fetchFavourites(),
       ]).finally(() => {
         setIsLoading(false);
       });
     }
-  }, [user?.id, fetchVisits, fetchApplications, fetchFavourites]);
+  }, [user?.id, fetchVisits, fetchApplications]);
 
   // Fetch property details for visits
   useEffect(() => {
@@ -81,7 +80,7 @@ export default function TenantDashboardPage() {
     }
   }, [applications]);
 
-  if (isLoading) {
+  if (isLoading || isFavouritesLoading) {
     return (
       <div>
           <div className="mb-8">

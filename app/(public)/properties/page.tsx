@@ -15,7 +15,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useProperties } from '@/features/properties/property-service';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -43,7 +43,7 @@ function parseOptionalNumber(val: string | null): number | undefined {
 function PropertiesPageContent() {
   const { properties, isLoading, error, fetchProperties, pagination } = useProperties();
   const { user, isAuthenticated } = useAuth();
-  const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite, isFavourited } = useFavourites();
   const { isMobile, triggerHaptic } = usePlatform();
   const t = useTranslations();
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');

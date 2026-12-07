@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -16,7 +16,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/auth-context';
-import { useNotifications } from '@/features/notifications/notification-service';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
 import { useTranslations } from '@/i18n';
@@ -39,7 +38,6 @@ export function PublicNavbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
-  const { fetchUnreadCount } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale } = useLocale();
   const { openInbox, unreadCount: chatUnreadCount } = useChatWidget();
@@ -47,16 +45,6 @@ export function PublicNavbar() {
   const navLabels = t.common.nav as Record<string, string>;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (isAuthenticated && user?.id) {
-      fetchUnreadCount();
-      const interval = setInterval(() => {
-        fetchUnreadCount();
-      }, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [isAuthenticated, user?.id, fetchUnreadCount]);
 
   const handleLogout = async () => {
     await logout();

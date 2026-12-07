@@ -87,12 +87,19 @@ export function MessageThread({ userId, propertyId, onClose }: MessageThreadProp
         showToast('error', data.error || 'Failed to send message');
       };
 
+      const handleMessagesRead = (data: { senderId: string; receiverId: string }) => {
+        if (data.senderId !== user.id || data.receiverId !== userId) return;
+        setMessages((previous) => previous.map((message) => ({ ...message, isRead: true })));
+      };
+
       webSocketService.onNewMessage(handleNewMessage);
       webSocketService.onMessageError(handleMessageError);
+      webSocketService.onMessagesRead(handleMessagesRead);
 
       return () => {
         webSocketService.offNewMessage(handleNewMessage);
         webSocketService.offMessageError(handleMessageError);
+        webSocketService.offMessagesRead(handleMessagesRead);
       };
     }
   }, [user?.id, userId, propertyId]);

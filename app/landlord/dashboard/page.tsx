@@ -12,8 +12,9 @@ import { useVisits } from '@/features/visits/visit-service';
 import { useApplications } from '@/features/applications/application-service';
 import { apiClient } from '@/lib/api-client';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useTranslations } from '@/i18n';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 export default function LandlordDashboardPage() {
   const { user } = useAuth();
@@ -27,21 +28,32 @@ export default function LandlordDashboardPage() {
   const [applicationsWithProperties, setApplicationsWithProperties] = useState<any[]>([]);
   const hasLoadedRef = useRef(false);
 
+  const loadProperties = useCallback(async () => {
+    try {
+      const result = await apiClient.properties.getMyProperties({ limit: 50 });
+      setProperties(Array.isArray(result) ? result : result.data);
+    } catch {
+      setProperties([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (user?.id && !hasLoadedRef.current) {
       hasLoadedRef.current = true;
       setIsLoading(true);
       Promise.all([
-        apiClient.properties.getMyProperties({ limit: 50 })
-          .then((res) => setProperties(Array.isArray(res) ? res : res.data))
-          .catch(() => setProperties([])),
+        loadProperties(),
         fetchVisits(),
         fetchApplications(),
       ]).finally(() => {
         setIsLoading(false);
       });
     }
-  }, [user?.id, fetchVisits, fetchApplications]);
+  }, [user?.id, fetchVisits, fetchApplications, loadProperties]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/properties')) void loadProperties();
+  }), [loadProperties]);
 
   // Fetch property details for visits
   useEffect(() => {

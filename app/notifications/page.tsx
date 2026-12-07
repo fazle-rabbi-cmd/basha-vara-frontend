@@ -9,15 +9,18 @@ import { Card } from '@/components/ui/card';
 import { Pagination } from '@/components/ui/pagination';
 import { notificationService } from '@/features/notifications/notification-service';
 import { useAuth } from '@/features/auth/auth-context';
+import { useNotifications } from '@/features/notifications/notification-context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Notification } from '@/types';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 type NotificationFilter = 'all' | 'unread' | 'visits' | 'applications' | 'properties';
 const NOTIFICATION_PAGE_SIZES = [10, 20, 50] as const;
 
 function NotificationsContent() {
   const { user } = useAuth();
+  const { unreadCount: globalUnreadCount, markAsRead: contextMarkAsRead, markAllAsRead: contextMarkAllAsRead } = useNotifications();
   const router = useRouter();
   const searchParams = useSearchParams();
   const resultsTopRef = useRef<HTMLDivElement>(null);
@@ -35,7 +38,6 @@ function NotificationsContent() {
       : 'all';
 
   const [localNotifications, setLocalNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -71,9 +73,6 @@ function NotificationsContent() {
         total: res.total,
         totalPages: res.totalPages,
       });
-      if (unread !== null) {
-        setUnreadCount(unread);
-      }
     } catch (err: any) {
       if (err?.name === 'AbortError' || !req.isCurrent()) return;
       setFetchError(err instanceof Error ? err.message : 'Failed to load notifications');
@@ -88,15 +87,23 @@ function NotificationsContent() {
     loadNotifications();
   }, [loadNotifications]);
 
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/notifications')) void loadNotifications();
+  }), [loadNotifications]);
+
   const filteredNotifications = localNotifications;
 
-  const handleNotificationClick = async (notification: Notification) => {
+  const handleNotificationClick = (notification: Notification) => {
     if (!notification.isRead) {
-      await notificationService.markAsRead(notification.id);
       setLocalNotifications((prev) =>
         prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      void contextMarkAsRead(notification.id).catch((error) => {
+        console.error('Failed to mark notification as read:', error);
+        setLocalNotifications((prev) =>
+          prev.map((n) => (n.id === notification.id ? { ...n, isRead: false } : n))
+        );
+      });
     }
 
     // Determine user role for navigation
@@ -117,12 +124,17 @@ function NotificationsContent() {
 
   const handleMarkAsRead = async (notificationId: string, event: React.MouseEvent) => {
     event.stopPropagation();
-    await notificationService.markAsRead(notificationId);
+    const previousNotifications = localNotifications;
     setLocalNotifications((prev) =>
       prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
     );
-    const count = await notificationService.getUnreadCount().catch(() => Math.max(0, unreadCount - 1));
-    setUnreadCount(count);
+    try {
+      await contextMarkAsRead(notificationId);
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error);
+      setLocalNotifications(previousNotifications);
+      return;
+    }
     if (filter === 'unread') {
       await loadNotifications();
     }
@@ -135,9 +147,15 @@ function NotificationsContent() {
   };
 
   const handleMarkAllAsRead = async () => {
-    await notificationService.markAllAsRead();
-    setUnreadCount(0);
-    await loadNotifications();
+    const previousNotifications = localNotifications;
+    setLocalNotifications((prev) => prev.map((notification) => ({ ...notification, isRead: true })));
+    try {
+      await contextMarkAllAsRead();
+      await loadNotifications();
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+      setLocalNotifications(previousNotifications);
+    }
   };
 
   const getNotificationIcon = (type: string) => {
@@ -213,7 +231,7 @@ function NotificationsContent() {
         <div className="mb-6 md:mb-8">
           <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">Notifications</h1>
           <p className="text-sm md:text-base text-muted-foreground">
-            {unreadCount > 0 ? `You have ${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'All caught up!'}
+            {globalUnreadCount > 0 ? `You have ${globalUnreadCount} unread notification${globalUnreadCount > 1 ? 's' : ''}` : 'All caught up!'}
           </p>
         </div>
 
@@ -233,7 +251,7 @@ function NotificationsContent() {
               onClick={() => updateQueryParams({ filter: 'unread', page: 1 })}
               className="flex-shrink-0"
             >
-              Unread {unreadCount > 0 && <Badge variant="error" className="ml-2">{unreadCount}</Badge>}
+              Unread {globalUnreadCount > 0 && <Badge variant="error" className="ml-2">{globalUnreadCount}</Badge>}
             </Button>
             <Button
               variant={filter === 'visits' ? 'default' : 'outline'}
@@ -263,7 +281,7 @@ function NotificationsContent() {
               Properties
             </Button>
 
-            {unreadCount > 0 && (
+            {globalUnreadCount > 0 && (
               <Button
                 variant="ghost"
                 size="sm"

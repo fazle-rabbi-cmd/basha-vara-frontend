@@ -16,10 +16,11 @@ import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useVisits } from '@/features/visits/visit-service';
 import { useToast } from '@/components/shared/toast';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, clearCache } from '@/lib/api-client';
 import { VisitRequest, Property } from '@/types';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 interface TenantInfo {
   id: string;
@@ -168,6 +169,12 @@ function LandlordVisitsContent() {
   useEffect(() => {
     if (user?.id) loadVisits();
   }, [user?.id, loadVisits]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (!endpoint.includes('/visits')) return;
+    clearCache();
+    void loadVisits();
+  }), [loadVisits]);
 
   const handleAcceptVisit = async (visitId: string) => {
     setIsProcessing(true);

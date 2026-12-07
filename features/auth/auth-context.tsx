@@ -1,11 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { User, LoginCredentials, RegisterData } from '@/types';
 import { apiClient } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 interface AuthContextType {
   user: User | null;
@@ -157,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const refreshUser = async (): Promise<void> => {
+  const refreshUser = useCallback(async (): Promise<void> => {
     try {
       const liveUser = await apiClient.auth.getMe();
       setUser(prev => ({
@@ -169,7 +170,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Failed to refresh user:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint, method, crossTab }) => {
+    if ((crossTab || method === 'REALTIME') && endpoint.includes('/users')) void refreshUser();
+  }), [refreshUser]);
 
   return (
     <AuthContext.Provider

@@ -357,6 +357,8 @@ function SettingsPageContent() {
         preferredAreas,
         locationEnabled,
       });
+      await refreshUser();
+      await fetchCompletion();
       showToast('success', 'Location settings updated');
     } catch (error: any) {
       console.error('Failed to update location settings:', error);

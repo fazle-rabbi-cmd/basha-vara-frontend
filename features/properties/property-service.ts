@@ -2,6 +2,7 @@
 import React from 'react';
 import { Property, PropertySearchParams, PaginatedResponse, ListingStatus } from '@/types';
 import { apiClient } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 let cachedAreas: string[] = ['Dhanmondi', 'Gulshan', 'Mirpur', 'Mirpur DOHS', 'Banani', 'Uttara', 'Bashundhara R/A', 'Mohammadpur'];
 
@@ -130,8 +131,10 @@ export const useProperties = () => {
     totalPages: 1,
   });
   const requestSeqRef = React.useRef(0);
+  const latestParamsRef = React.useRef<PropertySearchParams | undefined>(undefined);
 
   const fetchProperties = React.useCallback(async (params?: PropertySearchParams) => {
+    latestParamsRef.current = params;
     requestSeqRef.current += 1;
     const seq = requestSeqRef.current;
     setIsLoading(true);
@@ -155,6 +158,12 @@ export const useProperties = () => {
       }
     }
   }, []);
+
+  React.useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (!endpoint.includes('/properties')) return;
+    clearPropertyCache();
+    void fetchProperties(latestParamsRef.current);
+  }), [fetchProperties]);
 
   const fetchProperty = React.useCallback(async (id: string) => {
     return propertyService.getPropertyById(id);
@@ -196,6 +205,14 @@ export const useProperty = (id: string) => {
       setIsLoading(false);
     }
   }, [id]);
+
+  React.useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (!id || !endpoint.includes('/properties')) return;
+    clearPropertyCache();
+    void propertyService.getPropertyById(id).then(setProperty).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to fetch property');
+    });
+  }), [id]);
 
   return {
     property,

@@ -4,13 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { Bell, User, FileText, Calendar, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useNotifications } from '@/features/notifications/notification-service';
+import { useNotifications } from '@/features/notifications/notification-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useRouter } from 'next/navigation';
 import { Notification } from '@/types';
 
 export function NotificationDropdown() {
-  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading, setNotifications, setUnreadCount } = useNotifications();
+  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading } = useNotifications();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -42,19 +42,15 @@ export function NotificationDropdown() {
     setIsOpen(!isOpen);
   };
 
-  const handleNotificationClick = async (notification: Notification) => {
-    console.log('Notification clicked:', notification.id, notification.isRead);
+  const handleNotificationClick = (notification: Notification) => {
     setIsOpen(false);
 
-    // Optimistic UI update: immediately update local state
     if (!notification.isRead) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      void markAsRead(notification.id, true).catch((error) => {
+        console.error('Failed to mark notification as read:', error);
+      });
     }
 
-    // Navigate immediately (don't wait for API)
     const isLandlord = user?.roles?.includes('landlord');
     const isTenant = user?.roles?.includes('tenant');
 
@@ -68,25 +64,14 @@ export function NotificationDropdown() {
       router.push(`/property-detail?id=${notification.data.propertyId}`);
     }
 
-    // Mark as read in background (with rollback on error)
-    if (!notification.isRead) {
-      try {
-        await markAsRead(notification.id, true); // Skip server fetch since we did optimistic update
-      } catch (error) {
-        console.error('Failed to mark notification as read:', error);
-        // Rollback optimistic update on error
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === notification.id ? { ...n, isRead: false } : n))
-        );
-        setUnreadCount((prev) => prev + 1);
-      }
-    }
   };
 
   const handleMarkAllAsRead = async () => {
-    await markAllAsRead();
-    // Refresh notifications list and unread count from server
-    await fetchNotifications();
+    try {
+      await markAllAsRead();
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+    }
   };
 
   const getNotificationIcon = (type: string) => {

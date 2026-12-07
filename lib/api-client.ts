@@ -14,6 +14,7 @@ import {
   RegisterData,
 } from '@/types';
 import { normalizePaginatedResponse } from '@/lib/pagination';
+import { emitApiMutation, subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -24,6 +25,14 @@ const API_BASE_URL =
 const cache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_DURATION = 2 * 60 * 1000;
 const pendingRequests = new Map<string, Promise<any>>();
+let cacheVersion = 0;
+
+subscribeToApiMutations(({ crossTab }) => {
+  if (!crossTab) return;
+  cacheVersion += 1;
+  cache.clear();
+  pendingRequests.clear();
+});
 
 export interface LandlordVisitQuery {
   page?: number;
@@ -235,6 +244,7 @@ async function fetchJson<T>(
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const method = options.method || 'GET';
   const cacheKey = `${method}:${url}`;
+  const requestCacheVersion = cacheVersion;
 
   // Request deduplication - prevent duplicate simultaneous requests (skip when caller passes AbortSignal so one caller aborting never cancels another)
   if (method === 'GET' && !isRetry && !options.signal && pendingRequests.has(cacheKey)) {
@@ -242,7 +252,7 @@ async function fetchJson<T>(
   }
 
   // Check cache for GET requests (unless bypassing cache)
-  if (method === 'GET' && typeof window !== 'undefined' && !bypassCache) {
+  if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && !options.signal) {
     const cached = cache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
       return cached.data as T;
@@ -327,7 +337,14 @@ async function fetchJson<T>(
       }
 
       // Cache successful GET responses (unless bypassing cache)
-      if (method === 'GET' && typeof window !== 'undefined' && !bypassCache) {
+      if (method !== 'GET' && typeof window !== 'undefined') {
+        clearCache();
+        if (!endpoint.startsWith('/auth/')) {
+          emitApiMutation(endpoint, method);
+        }
+      }
+
+      if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && requestCacheVersion === cacheVersion) {
         const cacheKey = `${method}:${url}`;
         cache.set(cacheKey, { data, timestamp: Date.now() });
       }
@@ -336,7 +353,9 @@ async function fetchJson<T>(
     } finally {
       // Clean up pending request
       if (method === 'GET' && !isRetry && !options.signal) {
-        pendingRequests.delete(cacheKey);
+        if (pendingRequests.get(cacheKey) === requestPromise) {
+          pendingRequests.delete(cacheKey);
+        }
       }
     }
   })();
@@ -350,7 +369,9 @@ async function fetchJson<T>(
 }
 
 export function clearCache() {
+  cacheVersion += 1;
   cache.clear();
+  pendingRequests.clear();
 }
 
 export const apiClient = {
@@ -571,10 +592,10 @@ export const apiClient = {
       if (userId) query.append('userId', userId);
       if (propertyId) query.append('propertyId', propertyId);
       const q = query.toString();
-      return fetchJson<any[]>(`/messages${q ? `?${q}` : ''}`);
+      return fetchJson<any[]>(`/messages${q ? `?${q}` : ''}`, {}, 3, 1000, true);
     },
     getConversations: async () => {
-      return fetchJson<any[]>('/messages/conversations');
+      return fetchJson<any[]>('/messages/conversations', {}, 3, 1000, true);
     },
     markAsRead: async (messageId: string) => {
       return fetchJson<any>(`/messages/${messageId}/read`, {
@@ -1239,7 +1260,7 @@ export const apiClient = {
       const qs = query.toString();
       const res = await fetchJson<any>(`/notifications${qs ? `?${qs}` : ''}`, {
         signal: requestOptions?.signal,
-      });
+      }, 3, 1000, true);
       return normalizePaginatedResponse(
         res,
         normalized?.limit ?? 20,
@@ -1257,7 +1278,7 @@ export const apiClient = {
     },
 
     getUnreadCount: async (): Promise<number> => {
-      const res = await fetchJson<{ count: number }>('/notifications/unread-count');
+      const res = await fetchJson<{ count: number }>('/notifications/unread-count', {}, 3, 1000, true);
       return res?.count || 0;
     },
 

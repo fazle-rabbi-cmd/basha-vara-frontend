@@ -3,6 +3,7 @@ import React from 'react';
 import { VisitRequest, VisitStatus } from '@/types';
 import { apiClient } from '@/lib/api-client';
 import type { LandlordVisitQuery } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 export const visitService = {
   // Get visit requests for tenant
@@ -76,9 +77,11 @@ export const useVisits = (arg1?: string, arg2?: string) => {
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [pagination, setPagination] = React.useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
+  const latestQueryRef = React.useRef<LandlordVisitQuery | undefined>(undefined);
 
   const fetchVisits = React.useCallback(async (query?: LandlordVisitQuery): Promise<any[]> => {
     if (!userId) return [];
+    latestQueryRef.current = query;
     setIsLoading(true);
     setError(null);
     try {
@@ -116,6 +119,10 @@ export const useVisits = (arg1?: string, arg2?: string) => {
       setIsLoading(false);
     }
   }, [userId, userRole]);
+
+  React.useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/visits')) void fetchVisits(latestQueryRef.current);
+  }), [fetchVisits]);
 
   const updateStatus = async (id: string, status: VisitStatus) => {
     try {

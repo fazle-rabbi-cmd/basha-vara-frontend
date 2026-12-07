@@ -9,6 +9,8 @@ import { PropertyStatusPill } from '@/components/shared/property-status-pill';
 import { formatCurrency } from '@/lib/utils';
 import { useState, memo } from 'react';
 import { usePlatform } from '@/lib/platform/platform-context';
+import { useFavourites } from '@/features/favourites/favourite-context';
+import { useAuth } from '@/features/auth/auth-context';
 
 interface PropertyCardProps {
   property: {
@@ -33,10 +35,12 @@ export const PropertyCard = memo(function PropertyCard({
   property,
   onToggleFavourite,
   showFavouriteButton = true,
-  isFavourited = false,
+  isFavourited: propIsFavourited,
   onEdit,
 }: PropertyCardProps) {
   const { triggerHaptic } = usePlatform();
+  const { user } = useAuth();
+  const { toggleFavourite, isFavourited: contextIsFavourited } = useFavourites();
   const primaryPhoto = property.photos.find((p) => p.isPrimary) || property.photos[0];
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -46,11 +50,17 @@ export const PropertyCard = memo(function PropertyCard({
   const isLandlordView = !!onEdit;
   const detailsHref = `/property-detail?id=${property.id}`;
 
-  const handleFavouriteClick = (e: React.MouseEvent) => {
+  const isFavourited = propIsFavourited !== undefined ? propIsFavourited : contextIsFavourited(property.id);
+
+  const handleFavouriteClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     triggerHaptic();
-    onToggleFavourite?.(property.id);
+    if (onToggleFavourite) {
+      onToggleFavourite(property.id);
+    } else if (user?.role === 'tenant') {
+      await toggleFavourite(property.id);
+    }
   };
 
   return (

@@ -6,7 +6,7 @@ import { DashboardHeader } from './dashboard-header';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { ProtectedRoute } from '@/features/auth/protected-route';
 import { useAuth } from '@/features/auth/auth-context';
-import { useNotifications } from '@/features/notifications/notification-service';
+import { useNotifications } from '@/features/notifications/notification-context';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types';

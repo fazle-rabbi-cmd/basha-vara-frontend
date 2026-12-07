@@ -25,8 +25,9 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
 import { apiClient } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Property } from '@/types';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -46,7 +47,7 @@ export default function AdminDashboardPage() {
     totalApplications: 0,
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [metricsData, propsRes] = await Promise.all([
       apiClient.admin.getMetrics(),
       apiClient.admin.getProperties({ limit: 10 }),
@@ -63,11 +64,16 @@ export default function AdminDashboardPage() {
       totalApplications: metricsData.applications.total,
     });
     setIsLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+    return subscribeToApiMutations(({ endpoint }) => {
+      if (['/admin', '/properties', '/visits', '/applications'].some((resource) => endpoint.includes(resource))) {
+        void loadData();
+      }
+    });
+  }, [loadData]);
 
   const handleApprove = async (propertyId: string, title: string) => {
     try {

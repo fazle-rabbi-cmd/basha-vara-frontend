@@ -41,7 +41,7 @@ import {
 import Link from 'next/link';
 import { useProperties } from '@/features/properties/property-service';
 import { useAuth } from '@/features/auth/auth-context';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { useToast } from '@/components/shared/toast';
 import { AmenityDisplay } from '@/components/shared/amenity-display';
 import { useState, useEffect, useCallback } from 'react';
@@ -61,6 +61,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { apiClient } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 const PropertyMap = dynamic(() => import('@/components/shared/property-map').then(mod => ({ default: mod.PropertyMap })), {
   ssr: false,
@@ -96,7 +97,7 @@ function formatTime12h(timeStr?: string | null): string {
 export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   const { fetchProperty } = useProperties();
   const { user, isAuthenticated } = useAuth();
-  const { toggleFavourite, isFavourited, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite, isFavourited } = useFavourites();
   const { showToast } = useToast();
   const [property, setProperty] = useState<Property | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -197,11 +198,14 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   useEffect(() => {
     loadProperty();
     if (isAuthenticated && user?.id && user.role?.includes('tenant')) {
-      fetchFavourites();
       fetchVerifiedVisit();
       fetchApplicationStatus();
     }
-  }, [loadProperty, isAuthenticated, user?.id, user?.role, fetchFavourites]);
+  }, [loadProperty, isAuthenticated, user?.id, user?.role]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/properties')) void loadProperty();
+  }), [loadProperty]);
 
   const handleToggleFavourite = async () => {
     if (!isAuthenticated) {

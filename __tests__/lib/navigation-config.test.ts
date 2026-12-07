@@ -61,7 +61,9 @@ describe('navigation-config', () => {
     expect(isHrefActive('/settings?tab=documents', '/settings', '', true)).toBe(false);
     expect(isHrefActive('/settings?tab=documents', '/settings', 'tab=documents', true)).toBe(true);
 
-    const settingsParent = getNavItemsForRole('landlord').find((i) => i.href === '/settings')!;
+    const settingsParent = getNavSectionsForRole('landlord')
+      .flatMap((section) => section.items)
+      .find((i) => i.href === '/settings')!;
     expect(isNavItemActive(settingsParent, '/landlord/settings/contact-privacy', '')).toBe(true);
   });
 

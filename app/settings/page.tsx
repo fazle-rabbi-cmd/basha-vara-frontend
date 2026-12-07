@@ -49,6 +49,24 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useTranslations } from '@/i18n';
 import { LocationAutocomplete } from '@/components/shared/location-autocomplete';
 
+type ContactVisibility = 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
+type ContactMilestone = 'NEVER' | 'VISIT_SCHEDULED' | 'APPLICATION_SUBMITTED' | 'APPLICATION_SHORTLISTED' | 'APPLICATION_ACCEPTED' | 'PAYMENT_INITIATED';
+
+const contactVisibilityOptions: { value: ContactVisibility; label: string; description: string }[] = [
+  { value: 'PLATFORM_ONLY', label: 'Platform only', description: 'Hide your contact details from other users.' },
+  { value: 'MASKED', label: 'Masked', description: 'Show partially hidden contact details.' },
+  { value: 'FULL', label: 'Fully visible', description: 'Show your full contact details when access is allowed.' },
+];
+
+const contactMilestoneOptions: { value: ContactMilestone; label: string }[] = [
+  { value: 'NEVER', label: 'Never automatically reveal' },
+  { value: 'VISIT_SCHEDULED', label: 'After a visit is scheduled' },
+  { value: 'APPLICATION_SUBMITTED', label: 'After an application is submitted' },
+  { value: 'APPLICATION_SHORTLISTED', label: 'After an application is shortlisted' },
+  { value: 'APPLICATION_ACCEPTED', label: 'After an application is accepted' },
+  { value: 'PAYMENT_INITIATED', label: 'After payment is initiated' },
+];
+
 function SettingsPageContent() {
   const { user, isAuthenticated, logout, refreshUser, userVersion } = useAuth();
   const { showToast } = useToast();
@@ -101,12 +119,10 @@ function SettingsPageContent() {
     marketing: false,
   });
 
-  // Privacy settings
-  const [privacy, setPrivacy] = useState({
-    showPhone: true,
-    showEmail: false,
-    profileVisibility: 'public',
-  });
+  const [emailVisibility, setEmailVisibility] = useState<ContactVisibility>('MASKED');
+  const [phoneVisibility, setPhoneVisibility] = useState<ContactVisibility>('MASKED');
+  const [revealContactAfterMilestone, setRevealContactAfterMilestone] = useState<ContactMilestone>('APPLICATION_SHORTLISTED');
+  const [isContactPrivacyLoading, setIsContactPrivacyLoading] = useState(false);
 
   // Theme settings
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
@@ -132,7 +148,7 @@ function SettingsPageContent() {
         ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: t.common.settings.documents, icon: FileText }] : []),
         { id: 'location', label: t.common.settings.location, icon: MapPin },
         { id: 'notifications', label: t.common.settings.notifications, icon: Bell },
-        { id: 'privacy', label: t.common.settings.privacy, icon: Shield },
+        { id: 'contact-privacy', label: t.common.settings.contactPrivacy, icon: Shield },
         { id: 'security', label: t.common.settings.security, icon: Lock },
         { id: 'appearance', label: t.common.settings.appearance, icon: Globe },
         { id: 'account', label: t.common.settings.account, icon: Settings },
@@ -170,6 +186,29 @@ function SettingsPageContent() {
       }
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    setIsContactPrivacyLoading(true);
+    apiClient.users.getMyProfile()
+      .then((profile) => {
+        if (!active) return;
+        setEmailVisibility(profile.emailVisibility || 'MASKED');
+        setPhoneVisibility(profile.phoneVisibility || 'MASKED');
+        setRevealContactAfterMilestone(profile.revealContactAfterMilestone || 'APPLICATION_SHORTLISTED');
+      })
+      .catch((error) => {
+        if (active) console.error('Failed to load contact privacy settings:', error);
+      })
+      .finally(() => {
+        if (active) setIsContactPrivacyLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Handle tab from URL query param
   useEffect(() => {
@@ -381,14 +420,17 @@ function SettingsPageContent() {
     }
   };
 
-  const handlePrivacySave = async () => {
+  const handleContactPrivacySave = async () => {
     setIsSaving(true);
     try {
-      localStorage.setItem('privacy', JSON.stringify(privacy));
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await apiClient.users.updateContactPrivacy({
+        emailVisibility,
+        phoneVisibility,
+        revealContactAfterMilestone,
+      });
       showToast('success', 'Privacy settings updated');
     } catch (error) {
-      showToast('error', 'Failed to update privacy settings');
+      showToast('error', error instanceof Error ? error.message : 'Failed to update contact privacy settings');
     } finally {
       setIsSaving(false);
     }
@@ -981,58 +1023,69 @@ function SettingsPageContent() {
                 </Card>
               )}
 
-              {activeTab === 'privacy' && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t.common.settings.privacySettings}</CardTitle>
-                    <CardDescription>{t.common.settings.privacySettingsDesc}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Show Phone Number</h3>
-                        <p className="text-sm text-muted-foreground">Allow others to see your phone number</p>
-                      </div>
-                      <Switch
-                        checked={privacy.showPhone}
-                        onCheckedChange={(checked) => setPrivacy({ ...privacy, showPhone: checked })}
-                      />
-                    </div>
+              {activeTab === 'contact-privacy' && (
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Contact Information Visibility</CardTitle>
+                      <CardDescription>Choose how your email and phone are displayed to other users.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-6 md:grid-cols-2">
+                      {([
+                        ['Email', emailVisibility, setEmailVisibility],
+                        ['Phone', phoneVisibility, setPhoneVisibility],
+                      ] as const).map(([field, value, setValue]) => (
+                        <fieldset key={field} className="space-y-3" disabled={isContactPrivacyLoading || isSaving}>
+                          <legend className="text-sm font-medium">{field} visibility</legend>
+                          {contactVisibilityOptions.map((option) => (
+                            <label key={option.value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 hover:bg-muted/50">
+                              <input
+                                type="radio"
+                                name={`${field.toLowerCase()}Visibility`}
+                                value={option.value}
+                                checked={value === option.value}
+                                onChange={() => setValue(option.value)}
+                                className="mt-1 accent-primary"
+                              />
+                              <span>
+                                <span className="block text-sm font-medium">{option.label}</span>
+                                <span className="block text-xs text-muted-foreground">{option.description}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
+                      ))}
+                    </CardContent>
+                  </Card>
 
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Show Email</h3>
-                        <p className="text-sm text-muted-foreground">Allow others to see your email</p>
-                      </div>
-                      <Switch
-                        checked={privacy.showEmail}
-                        onCheckedChange={(checked) => setPrivacy({ ...privacy, showEmail: checked })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Profile Visibility</Label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {['public', 'private', 'friends'].map((option) => (
-                          <Button
-                            key={option}
-                            type="button"
-                            variant={privacy.profileVisibility === option ? 'default' : 'outline'}
-                            onClick={() => setPrivacy({ ...privacy, profileVisibility: option })}
-                            className="capitalize"
-                          >
-                            {option}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <Button onClick={handlePrivacySave} className="w-full" disabled={isSaving}>
-                      <Save className="h-4 w-4 mr-2" />
-                      {isSaving ? 'Saving...' : 'Save Privacy Settings'}
-                    </Button>
-                  </CardContent>
-                </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Automatic Contact Reveal</CardTitle>
+                      <CardDescription>Choose when your contact information can be automatically revealed.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {contactMilestoneOptions.map((option) => (
+                        <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:bg-muted/50">
+                          <input
+                            type="radio"
+                            name="revealContactAfterMilestone"
+                            value={option.value}
+                            checked={revealContactAfterMilestone === option.value}
+                            onChange={() => setRevealContactAfterMilestone(option.value)}
+                            disabled={isContactPrivacyLoading || isSaving}
+                            className="accent-primary"
+                          />
+                          <span className="text-sm">{option.label}</span>
+                        </label>
+                      ))}
+                      <p className="pt-2 text-sm text-muted-foreground">Automatic reveal applies when visibility is set to Masked.</p>
+                      <Button onClick={handleContactPrivacySave} disabled={isSaving || isContactPrivacyLoading} className="mt-4 w-full">
+                        <Save className="mr-2 h-4 w-4" />
+                        {isSaving ? 'Saving...' : 'Save Contact Privacy'}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
               )}
 
               {activeTab === 'security' && (

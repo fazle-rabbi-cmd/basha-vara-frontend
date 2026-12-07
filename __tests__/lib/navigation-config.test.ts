@@ -41,6 +41,21 @@ describe('navigation-config', () => {
     expect(tenantHrefs).not.toContain('/admin/users');
     expect(tenantHrefs).not.toContain('/landlord/rent-ledger');
 
+    const tenantSettings = getNavSectionsForRole('tenant')
+      .flatMap((section) => section.items)
+      .find((item) => item.id === 'tenant-settings');
+    expect(tenantSettings?.children?.map((item) => item.href)).toEqual([
+      '/settings?tab=profile',
+      '/settings?tab=tenant-profile',
+      '/settings?tab=documents',
+      '/settings?tab=location',
+      '/settings?tab=notifications',
+      '/settings?tab=contact-privacy',
+      '/settings?tab=security',
+      '/settings?tab=appearance',
+      '/settings?tab=account',
+    ]);
+
     const landlordItems = getNavItemsForRole('landlord');
     expect(landlordItems.some((i) => i.href === '/landlord/rent-ledger')).toBe(true);
     expect(landlordItems.some((i) => i.href === '/admin/permissions')).toBe(false);
@@ -64,7 +79,7 @@ describe('navigation-config', () => {
     const settingsParent = getNavSectionsForRole('landlord')
       .flatMap((section) => section.items)
       .find((i) => i.href === '/settings')!;
-    expect(isNavItemActive(settingsParent, '/landlord/settings/contact-privacy', '')).toBe(true);
+    expect(isNavItemActive(settingsParent, '/settings', 'tab=contact-privacy')).toBe(true);
   });
 
   it('generates contextual header actions and hierarchical breadcrumbs', () => {
@@ -73,14 +88,14 @@ describe('navigation-config', () => {
     expect(getHeaderActionForRole('landlord', '/landlord/properties/new')).toBeNull();
     expect(getHeaderActionForRole('tenant', '/tenant/dashboard')?.href).toBe('/properties');
 
-    const landlordSettingsBreadcrumbs = getBreadcrumbsForPath('/landlord/settings/contact-privacy', {
+    const landlordSettingsBreadcrumbs = getBreadcrumbsForPath('/settings', {
       role: 'landlord',
       roles: ['landlord'],
     });
     expect(landlordSettingsBreadcrumbs).toEqual([
       { label: 'Landlord', href: '/landlord/dashboard' },
       { label: 'Settings', href: '/settings' },
-      { label: 'Contact Privacy', isCurrent: true },
+      { label: 'Profile', isCurrent: true },
     ]);
 
     const adminUsersBreadcrumbs = getBreadcrumbsForPath('/admin/users', { role: 'admin', roles: ['admin'] });

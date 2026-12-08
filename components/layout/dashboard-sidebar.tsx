@@ -91,6 +91,35 @@ export function DashboardSidebar({
 
   const renderNavSections = (compact: boolean, onNavigate?: () => void, isMobile = false) => (
     <div className="space-y-5">
+      {/* Home link - shown at top for both desktop and mobile */}
+      {!compact && (
+        <ul className="space-y-1">
+          <li>
+            <Link
+              href="/"
+              onClick={onNavigate}
+              aria-current={pathname === '/' ? 'page' : undefined}
+              className={cn(
+                'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                pathname === '/'
+                  ? 'bg-primary/10 text-primary font-semibold'
+                  : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+              )}
+            >
+              {pathname === '/' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary"
+                />
+              )}
+              <LayoutDashboard className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              <span className="truncate">Home</span>
+            </Link>
+          </li>
+        </ul>
+      )}
+
       {sections.map((section, sectionIdx) => {
         const sectionLabel = getNavLabel(section, navLabels);
         const isMarketplaceSection = section.id.includes('marketplace');
@@ -99,6 +128,7 @@ export function DashboardSidebar({
             key={section.id}
             className={cn(
               compact && sectionIdx > 0 && 'border-t border-border/60 pt-3',
+              !compact && sectionIdx > 0 && 'border-t border-border/60 pt-3',
               isMobile && !isMarketplaceSection && sectionIdx > 0 && 'border-t border-border/80 pt-4',
             )}
           >

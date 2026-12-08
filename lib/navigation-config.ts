@@ -80,6 +80,15 @@ const WORKSPACE_ROLE_PRIORITY: WorkspaceRole[] = ['admin', 'moderator', 'landlor
 export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
   tenant: [
     {
+      id: 'tenant-quick-access',
+      label: 'Quick Access',
+      labelKey: 'quickAccess',
+      items: [
+        { id: 'tenant-home-link', href: '/', label: 'Home', labelKey: 'home', icon: Home, exact: true },
+        { id: 'tenant-notifications-link', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
+      ],
+    },
+    {
       id: 'tenant-workspace',
       label: 'Workspace',
       labelKey: 'workspace',
@@ -96,7 +105,6 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
       labelKey: 'marketplace',
       items: [
         { id: 'tenant-browse', href: '/properties', label: 'Explore Homes', labelKey: 'exploreHomes', icon: Compass },
-        { id: 'tenant-notifications', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
       ],
     },
     {
@@ -128,6 +136,15 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
   ],
   landlord: [
     {
+      id: 'landlord-quick-access',
+      label: 'Quick Access',
+      labelKey: 'quickAccess',
+      items: [
+        { id: 'landlord-home-link', href: '/', label: 'Home', labelKey: 'home', icon: Home, exact: true },
+        { id: 'landlord-notifications-link', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
+      ],
+    },
+    {
       id: 'landlord-workspace',
       label: 'Workspace',
       labelKey: 'workspace',
@@ -152,7 +169,6 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
       labelKey: 'marketplace',
       items: [
         { id: 'landlord-browse', href: '/properties', label: 'Browse Catalog', labelKey: 'exploreHomes', icon: Compass },
-        { id: 'landlord-notifications', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
       ],
     },
     {
@@ -182,6 +198,15 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
   ],
   moderator: [
     {
+      id: 'moderator-quick-access',
+      label: 'Quick Access',
+      labelKey: 'quickAccess',
+      items: [
+        { id: 'moderator-home-link', href: '/', label: 'Home', labelKey: 'home', icon: Home, exact: true },
+        { id: 'moderator-notifications-link', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
+      ],
+    },
+    {
       id: 'moderator-workspace',
       label: 'Moderation',
       labelKey: 'moderation',
@@ -196,7 +221,6 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
       labelKey: 'platform',
       items: [
         { id: 'moderator-browse', href: '/properties', label: 'Browse Catalog', labelKey: 'exploreHomes', icon: Compass },
-        { id: 'moderator-notifications', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
       ],
     },
     {
@@ -209,6 +233,15 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
     },
   ],
   admin: [
+    {
+      id: 'admin-quick-access',
+      label: 'Quick Access',
+      labelKey: 'quickAccess',
+      items: [
+        { id: 'admin-home-link', href: '/', label: 'Home', labelKey: 'home', icon: Home, exact: true },
+        { id: 'admin-notifications-link', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
+      ],
+    },
     {
       id: 'admin-workspace',
       label: 'Administration',
@@ -226,7 +259,6 @@ export const WORKSPACE_NAV_SECTIONS: RoleSectionConfig = {
       labelKey: 'platform',
       items: [
         { id: 'admin-browse', href: '/properties', label: 'Browse Marketplace', labelKey: 'exploreHomes', icon: Compass },
-        { id: 'admin-notifications', href: '/notifications', label: 'Notifications', labelKey: 'notifications', icon: Bell, badgeKey: 'unreadNotifications' },
       ],
     },
     {

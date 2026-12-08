@@ -108,24 +108,6 @@ export function DashboardSidebar({
               </p>
             )}
             <ul className="space-y-1">
-              {isMobile && isMarketplaceSection && (
-                <li>
-                  <Link
-                    href="/"
-                    onClick={onNavigate}
-                    aria-current={pathname === '/' ? 'page' : undefined}
-                    className={cn(
-                      'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
-                      pathname === '/'
-                        ? 'bg-primary/10 font-semibold text-primary'
-                        : 'text-foreground hover:bg-muted',
-                    )}
-                  >
-                    <LayoutDashboard className="h-[18px] w-[18px] shrink-0" />
-                    <span>Home</span>
-                  </Link>
-                </li>
-              )}
               {section.items.map((item) => {
                 const itemKey = item.id || item.href;
                 const label = getNavLabel(item, navLabels);

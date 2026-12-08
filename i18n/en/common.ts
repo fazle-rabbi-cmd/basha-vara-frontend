@@ -2,6 +2,7 @@ export const common = {
   // Navigation
   nav: {
     home: 'Home',
+    quickAccess: 'Quick Access',
     browse: 'Browse',
     exploreHomes: 'Explore Homes',
     howItWorks: 'How It Works',

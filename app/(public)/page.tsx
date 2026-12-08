@@ -1,7 +1,6 @@
 'use client';
 
 import { motion, useMotionValue, useTransform, animate } from 'motion/react';
-import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,7 +18,7 @@ import { useProperties } from '@/features/properties/property-service';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import dynamic from 'next/dynamic';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { apiClient } from '@/lib/api-client';
@@ -58,7 +57,7 @@ function HomeContent() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
   const { properties, fetchProperties, isLoading: isPropertiesLoading } = useProperties();
-  const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite, isFavourited } = useFavourites();
   const { isMobile, isNative, triggerHaptic } = usePlatform();
   const [isMounted, setIsMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,8 +141,7 @@ function HomeContent() {
   };
 
   return (
-    <PageLayout>
-      <div className={`w-full max-w-full overflow-x-hidden ${isNative ? 'capacitor-native' : ''}`}>
+    <div className={`w-full max-w-full overflow-x-hidden ${isNative ? 'capacitor-native' : ''}`}>
         {/* HERO SECTION */}
         <HeroSection
           searchQuery={searchQuery}
@@ -403,8 +401,7 @@ function HomeContent() {
           </div>
         </section>
       </div>
-    </PageLayout>
-  );
+    );
 }
 
 export default function Home() {

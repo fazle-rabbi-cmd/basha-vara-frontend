@@ -115,13 +115,52 @@ describe('api-client fetchJson behaviors', () => {
     expect(opts.headers.Authorization).toBe('Bearer tok-123');
   });
 
-  it('caches GET responses', async () => {
-    (global.fetch as any).mockResolvedValue(mockFetchResponse([{ id: 'a1' }]));
+  it('caches ordinary GET responses', async () => {
+    (global.fetch as any).mockResolvedValue(mockFetchResponse({
+      id: 'user-1',
+      email: 'tenant@example.test',
+      fullName: 'Test Tenant',
+      roles: [],
+    }));
 
-    await apiClient.notifications.getNotifications();
-    await apiClient.notifications.getNotifications();
+    await apiClient.auth.getMe();
+    await apiClient.auth.getMe();
 
     expect((global.fetch as any).mock.calls.length).toBe(1);
+  });
+
+  it('always fetches current notification state instead of caching it', async () => {
+    (global.fetch as any).mockResolvedValue(mockFetchResponse({ count: 1 }));
+
+    await apiClient.notifications.getUnreadCount();
+    await apiClient.notifications.getUnreadCount();
+
+    expect((global.fetch as any).mock.calls.length).toBe(2);
+  });
+
+  it('always fetches current message history and conversation summaries', async () => {
+    (global.fetch as any).mockResolvedValue(mockFetchResponse([]));
+
+    await apiClient.messages.getMessages('user-2');
+    await apiClient.messages.getMessages('user-2');
+    await apiClient.messages.getConversations();
+    await apiClient.messages.getConversations();
+
+    expect((global.fetch as any).mock.calls.length).toBe(4);
+  });
+
+  it('bypasses cached results for abortable landlord visit revalidation requests', async () => {
+    (global.fetch as any)
+      .mockResolvedValueOnce(mockFetchResponse({ data: [], total: 0, page: 1, pageSize: 25, totalPages: 0 }))
+      .mockResolvedValueOnce(mockFetchResponse({ data: [{ id: 'visit-1' }], total: 1, page: 1, pageSize: 25, totalPages: 1 }));
+
+    await apiClient.visits.getLandlordVisits();
+    const refreshed = await apiClient.visits.getLandlordVisits({}, {
+      signal: new AbortController().signal,
+    });
+
+    expect(refreshed.total).toBe(1);
+    expect((global.fetch as any).mock.calls.length).toBe(2);
   });
 
   it('deduplicates concurrent GET requests', async () => {
@@ -134,6 +173,41 @@ describe('api-client fetchJson behaviors', () => {
 
     expect(r1).toEqual(r2);
     expect((global.fetch as any).mock.calls.length).toBe(1);
+  });
+
+  it('does not share an aborted AbortSignal request with a subsequent GET request', async () => {
+    const controller1 = new AbortController();
+    const controller2 = new AbortController();
+
+    (global.fetch as any).mockImplementationOnce((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      });
+    });
+
+    (global.fetch as any).mockResolvedValueOnce(
+      mockFetchResponse({
+        data: [{ id: 'p1', title: 'Listed Home', rentAmount: 25000, status: 'PUBLISHED', amenities: [], photos: [] }],
+        total: 1,
+        page: 1,
+        limit: 12,
+        totalPages: 1,
+      }),
+    );
+
+    const p1 = apiClient.properties.getMyProperties({ page: 1, limit: 12 }, { signal: controller1.signal });
+    controller1.abort();
+    const p2 = apiClient.properties.getMyProperties({ page: 1, limit: 12 }, { signal: controller2.signal });
+
+    await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+    const res2 = await p2;
+    expect(res2.data).toHaveLength(1);
+    expect(res2.data[0].title).toBe('Listed Home');
+    expect((global.fetch as any).mock.calls.length).toBe(2);
   });
 
   it('does not cache POST responses', async () => {

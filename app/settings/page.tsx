@@ -1,6 +1,6 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
+import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { useLocale } from '@/components/shared/language-provider';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,6 @@ import {
   FileText,
   DollarSign,
   ShieldCheck,
-  ChevronDown,
   TrendingUp,
   CheckCircle2
 } from 'lucide-react';
@@ -41,7 +40,6 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
 import { applyThemePreference, setThemePreference } from '@/components/shared/theme-provider';
 import { useState, useEffect, useRef, Suspense } from 'react';
-import { ProtectedRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
 import React from 'react';
 import { UserDocumentUpload, UserDocumentType } from '@/components/shared/user-document-upload';
@@ -49,6 +47,24 @@ import { TenantProfileForm } from '@/components/features/profile/tenant-profile-
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useTranslations } from '@/i18n';
 import { LocationAutocomplete } from '@/components/shared/location-autocomplete';
+
+type ContactVisibility = 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
+type ContactMilestone = 'NEVER' | 'VISIT_SCHEDULED' | 'APPLICATION_SUBMITTED' | 'APPLICATION_SHORTLISTED' | 'APPLICATION_ACCEPTED' | 'PAYMENT_INITIATED';
+
+const contactVisibilityOptions: { value: ContactVisibility; label: string; description: string }[] = [
+  { value: 'PLATFORM_ONLY', label: 'Platform only', description: 'Hide your contact details from other users.' },
+  { value: 'MASKED', label: 'Masked', description: 'Show partially hidden contact details.' },
+  { value: 'FULL', label: 'Fully visible', description: 'Show your full contact details when access is allowed.' },
+];
+
+const contactMilestoneOptions: { value: ContactMilestone; label: string }[] = [
+  { value: 'NEVER', label: 'Never automatically reveal' },
+  { value: 'VISIT_SCHEDULED', label: 'After a visit is scheduled' },
+  { value: 'APPLICATION_SUBMITTED', label: 'After an application is submitted' },
+  { value: 'APPLICATION_SHORTLISTED', label: 'After an application is shortlisted' },
+  { value: 'APPLICATION_ACCEPTED', label: 'After an application is accepted' },
+  { value: 'PAYMENT_INITIATED', label: 'After payment is initiated' },
+];
 
 function SettingsPageContent() {
   const { user, isAuthenticated, logout, refreshUser, userVersion } = useAuth();
@@ -62,7 +78,6 @@ function SettingsPageContent() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [hasPassword, setHasPassword] = useState<boolean | undefined>(user?.hasPassword);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [menuCollapsed, setMenuCollapsed] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [completionDetails, setCompletionDetails] = useState<{
@@ -102,12 +117,10 @@ function SettingsPageContent() {
     marketing: false,
   });
 
-  // Privacy settings
-  const [privacy, setPrivacy] = useState({
-    showPhone: true,
-    showEmail: false,
-    profileVisibility: 'public',
-  });
+  const [emailVisibility, setEmailVisibility] = useState<ContactVisibility>('MASKED');
+  const [phoneVisibility, setPhoneVisibility] = useState<ContactVisibility>('MASKED');
+  const [revealContactAfterMilestone, setRevealContactAfterMilestone] = useState<ContactMilestone>('APPLICATION_SHORTLISTED');
+  const [isContactPrivacyLoading, setIsContactPrivacyLoading] = useState(false);
 
   // Theme settings
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
@@ -121,25 +134,6 @@ function SettingsPageContent() {
     newPassword: '',
     confirmPassword: '',
   });
-
-  // Tabs - computed after user is loaded to avoid hydration mismatch
-  const [tabs, setTabs] = useState<Array<{ id: string; label: string; icon: any }>>([]);
-
-  useEffect(() => {
-    if (user) {
-      setTabs([
-        { id: 'profile', label: t.common.settings.profile, icon: User },
-        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: t.common.settings.tenantDetails, icon: User }] : []),
-        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: t.common.settings.documents, icon: FileText }] : []),
-        { id: 'location', label: t.common.settings.location, icon: MapPin },
-        { id: 'notifications', label: t.common.settings.notifications, icon: Bell },
-        { id: 'privacy', label: t.common.settings.privacy, icon: Shield },
-        { id: 'security', label: t.common.settings.security, icon: Lock },
-        { id: 'appearance', label: t.common.settings.appearance, icon: Globe },
-        { id: 'account', label: t.common.settings.account, icon: Settings },
-      ]);
-    }
-  }, [user, t]);
 
   useEffect(() => {
     if (user) {
@@ -171,6 +165,29 @@ function SettingsPageContent() {
       }
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    setIsContactPrivacyLoading(true);
+    apiClient.users.getMyProfile()
+      .then((profile) => {
+        if (!active) return;
+        setEmailVisibility(profile.emailVisibility || 'MASKED');
+        setPhoneVisibility(profile.phoneVisibility || 'MASKED');
+        setRevealContactAfterMilestone(profile.revealContactAfterMilestone || 'APPLICATION_SHORTLISTED');
+      })
+      .catch((error) => {
+        if (active) console.error('Failed to load contact privacy settings:', error);
+      })
+      .finally(() => {
+        if (active) setIsContactPrivacyLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Handle tab from URL query param
   useEffect(() => {
@@ -358,6 +375,8 @@ function SettingsPageContent() {
         preferredAreas,
         locationEnabled,
       });
+      await refreshUser();
+      await fetchCompletion();
       showToast('success', 'Location settings updated');
     } catch (error: any) {
       console.error('Failed to update location settings:', error);
@@ -380,14 +399,17 @@ function SettingsPageContent() {
     }
   };
 
-  const handlePrivacySave = async () => {
+  const handleContactPrivacySave = async () => {
     setIsSaving(true);
     try {
-      localStorage.setItem('privacy', JSON.stringify(privacy));
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await apiClient.users.updateContactPrivacy({
+        emailVisibility,
+        phoneVisibility,
+        revealContactAfterMilestone,
+      });
       showToast('success', 'Privacy settings updated');
     } catch (error) {
-      showToast('error', 'Failed to update privacy settings');
+      showToast('error', error instanceof Error ? error.message : 'Failed to update contact privacy settings');
     } finally {
       setIsSaving(false);
     }
@@ -441,7 +463,11 @@ function SettingsPageContent() {
       user,
       profile: profileData,
       notifications,
-      privacy,
+      privacy: {
+        emailVisibility,
+        phoneVisibility,
+        revealContactAfterMilestone,
+      },
       exportDate: new Date().toISOString(),
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -454,9 +480,7 @@ function SettingsPageContent() {
   };
 
   return (
-    <ProtectedRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <div className="w-full max-w-7xl">
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.settings.title}</h1>
             <p className="text-muted-foreground">
@@ -500,21 +524,21 @@ function SettingsPageContent() {
                   {completionPercentage === 100 && (
                     <div className="flex items-center gap-1 text-emerald-600 mt-2">
                       <CheckCircle2 className="h-4 w-4" />
-                      <span className="text-sm font-semibold">Complete!</span>
+                      <span className="text-sm font-semibold">{t.common.forms.complete}</span>
                     </div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <TrendingUp className="h-5 w-5 text-primary" />
-                    <h3 className="text-lg font-semibold text-foreground">Profile Completion</h3>
+                    <h3 className="text-lg font-semibold text-foreground">{t.common.forms.profileCompletion}</h3>
                   </div>
                   <p className="text-sm text-muted-foreground mb-3">
-                    Complete your profile to increase visibility and get better matches
+                    {t.common.forms.completeYourProfile}
                   </p>
                   {completionPercentage < 100 && (
                     <div className="text-sm">
-                      <div className="text-muted-foreground mb-2">Still missing:</div>
+                      <div className="text-muted-foreground mb-2">{t.common.forms.stillMissing}</div>
                       <div className="flex flex-wrap gap-1">
                         {completionDetails.missing.slice(0, showAllMissing ? undefined : 3).map((item) => (
                           <Badge key={item} variant="outline" className="text-xs">
@@ -527,7 +551,7 @@ function SettingsPageContent() {
                             className="text-xs cursor-pointer hover:bg-primary/10"
                             onClick={() => setShowAllMissing(!showAllMissing)}
                           >
-                            {showAllMissing ? 'Show less' : `+${completionDetails.missing.length - 3} more`}
+                            {showAllMissing ? t.common.forms.showLess : `+${completionDetails.missing.length - 3} ${t.common.forms.showMore}`}
                           </Badge>
                         )}
                       </div>
@@ -538,50 +562,9 @@ function SettingsPageContent() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            {/* Sidebar */}
-            <div className="lg:col-span-1">
-              <Card>
-                <CardContent className="p-4">
-                  {/* Mobile collapse toggle - only visible on mobile */}
-                  <button
-                    onClick={() => setMenuCollapsed(!menuCollapsed)}
-                    className="lg:hidden w-full flex items-center justify-between px-4 py-2 mb-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <span>Menu</span>
-                    {menuCollapsed ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 rotate-180" />
-                    )}
-                  </button>
-                  {/* Menu - always expanded on desktop, collapsible on mobile */}
-                  <nav className={`space-y-1 max-h-[70vh] overflow-y-auto ${menuCollapsed ? 'hidden lg:block' : ''}`} suppressHydrationWarning>
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          router.push(`/settings?tab=${tab.id}`);
-                        }}
-                        className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                          activeTab === tab.id
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted'
-                        }`}
-                        suppressHydrationWarning
-                      >
-                        <tab.icon className="h-4 w-4" />
-                        <span>{tab.label}</span>
-                      </button>
-                    ))}
-                  </nav>
-                </CardContent>
-              </Card>
-            </div>
-
+          <div className="grid grid-cols-1 gap-6">
             {/* Main Content */}
-            <div className="lg:col-span-3" suppressHydrationWarning>
+            <div suppressHydrationWarning>
               {activeTab === 'profile' && (
                 <Card>
                   <CardHeader>
@@ -615,16 +598,16 @@ function SettingsPageContent() {
                             disabled={isUploadingPhoto}
                           >
                             <Camera className="h-4 w-4 mr-2" />
-                            {isUploadingPhoto ? 'Uploading...' : 'Change Photo'}
+                            {isUploadingPhoto ? t.common.forms.uploading : t.common.forms.changePhoto}
                           </Button>
                           <p className="text-xs text-muted-foreground mt-1">
-                            JPG, PNG or GIF. Max 2MB
+                            {t.common.forms.uploadPhotoHint}
                           </p>
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="fullName">Full Name</Label>
+                        <Label htmlFor="fullName">{t.common.forms.fullName}</Label>
                         <div className="relative">
                           <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -638,7 +621,7 @@ function SettingsPageContent() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
+                        <Label htmlFor="email">{t.common.forms.email}</Label>
                         <div className="relative">
                           <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -649,11 +632,11 @@ function SettingsPageContent() {
                             disabled
                           />
                         </div>
-                        <p className="text-xs text-muted-foreground">Email cannot be changed</p>
+                        <p className="text-xs text-muted-foreground">{t.common.forms.emailCannotBeChanged}</p>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Phone Number</Label>
+                        <Label htmlFor="phone">{t.common.forms.phoneNumber}</Label>
                         <div className="relative">
                           <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input
@@ -662,38 +645,38 @@ function SettingsPageContent() {
                             value={profileData.phone}
                             onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
                             className="pl-10"
-                            placeholder="+880 1XXX-XXXXXX"
+                            placeholder={t.common.forms.phonePlaceholder}
                           />
                         </div>
                       </div>
 
                       {user?.roles?.includes('landlord') && (
                         <div className="space-y-2">
-                          <Label htmlFor="homeDistrict">Home District</Label>
+                          <Label htmlFor="homeDistrict">{t.common.forms.homeDistrict}</Label>
                           <Input
                             id="homeDistrict"
                             value={profileData.homeDistrict}
                             onChange={(e) => setProfileData({ ...profileData, homeDistrict: e.target.value })}
-                            placeholder="e.g., Dhaka, Chattogram, Sylhet"
+                            placeholder={t.common.forms.homeDistrictPlaceholder}
                           />
                         </div>
                       )}
 
                       {user?.roles?.includes('landlord') && (
                         <div className="space-y-2">
-                          <Label htmlFor="bio">Bio</Label>
+                          <Label htmlFor="bio">{t.common.forms.bio}</Label>
                           <Input
                             id="bio"
                             value={bio}
                             onChange={(e) => setBio(e.target.value)}
-                            placeholder="Tell tenants about yourself and your properties"
+                            placeholder={t.common.forms.bioPlaceholder}
                           />
                         </div>
                       )}
 
                       <Button type="submit" className="w-full" disabled={isSaving}>
                         <Save className="h-4 w-4 mr-2" />
-                        {isSaving ? 'Saving...' : 'Save Changes'}
+                        {isSaving ? t.common.forms.saving : t.common.forms.saveChanges}
                       </Button>
                     </form>
                   </CardContent>
@@ -711,17 +694,17 @@ function SettingsPageContent() {
                 <>
                   <div className="bg-muted p-4 rounded-lg mb-6">
                     <p className="text-sm text-muted-foreground mb-2">
-                      <strong>Why upload documents to your profile?</strong>
+                      <strong>{t.common.forms.whyUploadDocuments}</strong>
                     </p>
                     <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
-                      <li>Upload once, use for all applications</li>
-                      <li>Landlords can review your documents before you apply</li>
-                      <li>Increases your chances of getting shortlisted</li>
-                      <li>Industry-standard practice on platforms like Zillow and Apartments.com</li>
+                      <li>{t.common.forms.uploadOnce}</li>
+                      <li>{t.common.forms.landlordsCanReview}</li>
+                      <li>{t.common.forms.increasesChances}</li>
+                      <li>{t.common.forms.industryStandard}</li>
                     </ul>
                     <div className="mt-3 pt-3 border-t border-border">
                       <p className="text-xs text-muted-foreground">
-                        <strong>Required for profile completion:</strong> Government ID and Proof of Income. Other documents are optional but can strengthen your application.
+                        <strong>{t.common.forms.requiredForCompletion}</strong>
                       </p>
                     </div>
                   </div>
@@ -731,11 +714,11 @@ function SettingsPageContent() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <ShieldCheck className="h-5 w-5 text-primary" />
-                          Government ID
-                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
+                          {t.common.forms.governmentId}
+                          <Badge variant="secondary" className="ml-auto text-xs">{t.common.forms.required}</Badge>
                         </CardTitle>
                         <CardDescription>
-                          Passport, National ID, or Driver's License
+                          {t.common.forms.governmentIdDesc}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -747,11 +730,11 @@ function SettingsPageContent() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <DollarSign className="h-5 w-5 text-primary" />
-                          Proof of Income
-                          <Badge variant="secondary" className="ml-auto text-xs">Required</Badge>
+                          {t.common.forms.proofOfIncome}
+                          <Badge variant="secondary" className="ml-auto text-xs">{t.common.forms.required}</Badge>
                         </CardTitle>
                         <CardDescription>
-                          Pay stubs, bank statements, or employment letter
+                          {t.common.forms.proofOfIncomeDesc}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -983,58 +966,69 @@ function SettingsPageContent() {
                 </Card>
               )}
 
-              {activeTab === 'privacy' && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t.common.settings.privacySettings}</CardTitle>
-                    <CardDescription>{t.common.settings.privacySettingsDesc}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Show Phone Number</h3>
-                        <p className="text-sm text-muted-foreground">Allow others to see your phone number</p>
-                      </div>
-                      <Switch
-                        checked={privacy.showPhone}
-                        onCheckedChange={(checked) => setPrivacy({ ...privacy, showPhone: checked })}
-                      />
-                    </div>
+              {activeTab === 'contact-privacy' && (
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Contact Information Visibility</CardTitle>
+                      <CardDescription>Choose how your email and phone are displayed to other users.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-6 md:grid-cols-2">
+                      {([
+                        ['Email', emailVisibility, setEmailVisibility],
+                        ['Phone', phoneVisibility, setPhoneVisibility],
+                      ] as const).map(([field, value, setValue]) => (
+                        <fieldset key={field} className="space-y-3" disabled={isContactPrivacyLoading || isSaving}>
+                          <legend className="text-sm font-medium">{field} visibility</legend>
+                          {contactVisibilityOptions.map((option) => (
+                            <label key={option.value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 hover:bg-muted/50">
+                              <input
+                                type="radio"
+                                name={`${field.toLowerCase()}Visibility`}
+                                value={option.value}
+                                checked={value === option.value}
+                                onChange={() => setValue(option.value)}
+                                className="mt-1 accent-primary"
+                              />
+                              <span>
+                                <span className="block text-sm font-medium">{option.label}</span>
+                                <span className="block text-xs text-muted-foreground">{option.description}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
+                      ))}
+                    </CardContent>
+                  </Card>
 
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Show Email</h3>
-                        <p className="text-sm text-muted-foreground">Allow others to see your email</p>
-                      </div>
-                      <Switch
-                        checked={privacy.showEmail}
-                        onCheckedChange={(checked) => setPrivacy({ ...privacy, showEmail: checked })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Profile Visibility</Label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {['public', 'private', 'friends'].map((option) => (
-                          <Button
-                            key={option}
-                            type="button"
-                            variant={privacy.profileVisibility === option ? 'default' : 'outline'}
-                            onClick={() => setPrivacy({ ...privacy, profileVisibility: option })}
-                            className="capitalize"
-                          >
-                            {option}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <Button onClick={handlePrivacySave} className="w-full" disabled={isSaving}>
-                      <Save className="h-4 w-4 mr-2" />
-                      {isSaving ? 'Saving...' : 'Save Privacy Settings'}
-                    </Button>
-                  </CardContent>
-                </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Automatic Contact Reveal</CardTitle>
+                      <CardDescription>Choose when your contact information can be automatically revealed.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {contactMilestoneOptions.map((option) => (
+                        <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:bg-muted/50">
+                          <input
+                            type="radio"
+                            name="revealContactAfterMilestone"
+                            value={option.value}
+                            checked={revealContactAfterMilestone === option.value}
+                            onChange={() => setRevealContactAfterMilestone(option.value)}
+                            disabled={isContactPrivacyLoading || isSaving}
+                            className="accent-primary"
+                          />
+                          <span className="text-sm">{option.label}</span>
+                        </label>
+                      ))}
+                      <p className="pt-2 text-sm text-muted-foreground">Automatic reveal applies when visibility is set to Masked.</p>
+                      <Button onClick={handleContactPrivacySave} disabled={isSaving || isContactPrivacyLoading} className="mt-4 w-full">
+                        <Save className="mr-2 h-4 w-4" />
+                        {isSaving ? 'Saving...' : 'Save Contact Privacy'}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
               )}
 
               {activeTab === 'security' && (
@@ -1253,16 +1247,16 @@ function SettingsPageContent() {
               )}
             </div>
           </div>
-        </div>
-      </PageLayout>
-    </ProtectedRoute>
+    </div>
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
-      <SettingsPageContent />
-    </Suspense>
+    <DashboardLayout>
+      <Suspense fallback={<div className="flex items-center justify-center min-h-64">Loading...</div>}>
+        <SettingsPageContent />
+      </Suspense>
+    </DashboardLayout>
   );
 }

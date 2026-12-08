@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,8 +51,8 @@ interface TenantInfo {
 import { useEffect, useState, useRef, useCallback, Suspense, Fragment } from 'react';
 import { formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { LandlordRoute } from '@/features/auth/protected-route';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 
 const APPLICATION_PAGE_SIZES = [10, 25, 50] as const;
 
@@ -64,6 +63,7 @@ function LandlordApplicationsContent() {
   const { shortlistApplication, reviewApplication, acceptApplication, declineApplication } = useApplications(user?.id || '', 'landlord');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
+  const t = useTranslations();
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const { beginRequest } = useLatestRequest();
   const { page, limit: pageSize, updateQueryParams } = usePaginationUrlSync({
@@ -156,7 +156,7 @@ function LandlordApplicationsContent() {
       setHasLoadedOnce(true);
     } catch (err: any) {
       if (err?.name === 'AbortError' || !req.isCurrent()) return;
-      setFetchError(err instanceof Error ? err.message : 'Failed to load applications');
+      setFetchError(err instanceof Error ? err.message : t.common.toasts.failedToLoad);
       setHasLoadedOnce(true);
     } finally {
       if (req.isCurrent()) {
@@ -237,10 +237,10 @@ function LandlordApplicationsContent() {
     setProcessingAction('review');
     try {
       await reviewApplication(applicationId);
-      showToast('success', 'Application marked as under review');
+      showToast('success', t.common.applications.applicationMarkedUnderReview);
       await loadApplications();
     } catch (error) {
-      showToast('error', 'Failed to update application status');
+      showToast('error', t.common.applications.failedToUpdateStatus);
     } finally {
       setProcessingAppId(null);
       setProcessingAction(null);
@@ -252,10 +252,10 @@ function LandlordApplicationsContent() {
     setProcessingAction('shortlist');
     try {
       await shortlistApplication(applicationId);
-      showToast('success', 'Application shortlisted');
+      showToast('success', t.common.applications.applicationShortlisted);
       await loadApplications();
     } catch (error) {
-      showToast('error', 'Failed to shortlist application');
+      showToast('error', t.common.applications.failedToShortlist);
     } finally {
       setProcessingAppId(null);
       setProcessingAction(null);
@@ -267,10 +267,10 @@ function LandlordApplicationsContent() {
     setProcessingAction('accept');
     try {
       await acceptApplication(applicationId);
-      showToast('success', 'Application accepted');
+      showToast('success', t.common.applications.applicationAccepted);
       await loadApplications();
     } catch (error) {
-      showToast('error', 'Failed to accept application');
+      showToast('error', t.common.applications.failedToAccept);
     } finally {
       setProcessingAppId(null);
       setProcessingAction(null);
@@ -289,10 +289,10 @@ function LandlordApplicationsContent() {
     setProcessingAction('decline');
     try {
       await declineApplication(appToDecline);
-      showToast('success', 'Application declined');
+      showToast('success', t.common.applications.applicationDeclined);
       await loadApplications();
     } catch (error) {
-      showToast('error', 'Failed to decline application');
+      showToast('error', t.common.applications.failedToDecline);
     } finally {
       setProcessingAppId(null);
       setProcessingAction(null);
@@ -333,8 +333,7 @@ function LandlordApplicationsContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
@@ -359,26 +358,24 @@ function LandlordApplicationsContent() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <LandlordRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <>
+        <div>
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              {filterPropertyTitle ? `Applications: ${filterPropertyTitle}` : 'Rental Applications'}
+              {filterPropertyTitle ? `${t.common.applications.rentalApplications}: ${filterPropertyTitle}` : t.common.applications.rentalApplications}
             </h1>
             <p className="text-muted-foreground">
               {filterPropertyTitle
-                ? `Applications for this specific property`
-                : 'Review and manage applications from prospective tenants'}
+                ? t.common.applications.applicationsForProperty
+                : t.common.applications.reviewApplications}
             </p>
             {filterPropertyTitle && (
               <Button variant="ghost" size="sm" asChild className="mt-2">
-                <Link href="/landlord/applications">View All Applications</Link>
+                <Link href="/landlord/applications">{t.common.applications.viewAllApplications}</Link>
               </Button>
             )}
           </div>
@@ -387,37 +384,37 @@ function LandlordApplicationsContent() {
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="relative w-full md:max-w-sm">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search applicant, property, or area" aria-label="Search applications" className="pl-9" />
+                <Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={t.common.applications.searchApplicant} aria-label="Search applications" className="pl-9" />
               </div>
               <div className="text-sm text-muted-foreground" aria-live="polite">
-                {isLoading ? 'Updating…' : `${pagination.total} applications`}
+                {isLoading ? t.common.applications.updating : `${pagination.total} ${t.common.applications.applicationsCount}`}
               </div>
             </div>
           </div>
 
           {/* Status Filter */}
           <div ref={resultsTopRef} className="mb-6 flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted-foreground mr-2">Filter:</span>
+            <span className="text-sm text-muted-foreground mr-2">{t.common.applications.filter}:</span>
             <Button
               variant={statusFilter === 'all' ? 'default' : 'outline'}
               size="sm"
               onClick={() => updateQueryParams({ status: undefined, page: 1 })}
             >
-              All
+              {t.common.landlord.statusAll}
             </Button>
             <Button
               variant={statusFilter === 'submitted' ? 'default' : 'outline'}
               size="sm"
               onClick={() => updateQueryParams({ status: 'submitted', page: 1 })}
             >
-              Submitted
+              {t.common.tenant.statusSubmitted}
             </Button>
             <Button
               variant={statusFilter === 'under_review' ? 'default' : 'outline'}
               size="sm"
               onClick={() => updateQueryParams({ status: 'under_review', page: 1 })}
             >
-              Under Review
+              {t.common.tenant.statusUnderReview}
             </Button>
             <Button
               variant={statusFilter === 'shortlisted' ? 'default' : 'outline'}
@@ -425,14 +422,14 @@ function LandlordApplicationsContent() {
               onClick={() => updateQueryParams({ status: 'shortlisted', page: 1 })}
             >
               <Star className="h-3 w-3 mr-1" />
-              Shortlisted
+              {t.common.applications.shortlistedWithStar}
             </Button>
             <Button
               variant={statusFilter === 'selected' ? 'default' : 'outline'}
               size="sm"
               onClick={() => updateQueryParams({ status: 'selected', page: 1 })}
             >
-              Selected
+              {t.common.tenant.statusSelected}
             </Button>
           </div>
 
@@ -442,7 +439,7 @@ function LandlordApplicationsContent() {
               <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
               <p className="mb-3 font-medium text-foreground">{fetchError}</p>
               <Button variant="outline" size="sm" onClick={loadApplications}>
-                Try Again
+                {t.common.landlord.tryAgain}
               </Button>
             </CardContent>
           </Card>
@@ -450,9 +447,9 @@ function LandlordApplicationsContent() {
           <Card>
             <CardContent className="p-12 text-center">
               <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-foreground mb-2">No applications yet</h2>
+              <h2 className="text-xl font-semibold text-foreground mb-2">{t.common.applications.noApplicationsYet}</h2>
               <p className="text-muted-foreground mb-6">
-                Applications from interested tenants will appear here
+                {t.common.applications.applicationsWillAppear}
               </p>
             </CardContent>
           </Card>
@@ -487,7 +484,7 @@ function LandlordApplicationsContent() {
                           {app.verifiedVisitId && (
                             <Badge variant="outline" className="text-[11px] bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-300 gap-1 font-semibold">
                               <CheckCircle2 className="h-3 w-3 text-green-600" />
-                              Verified Visitor ✓
+                              {t.common.applications.verifiedVisitorCheck}
                             </Badge>
                           )}
                           <Badge
@@ -972,14 +969,13 @@ function LandlordApplicationsContent() {
           }}
         />
       )}
-    </PageLayout>
-    </LandlordRoute>
+    </>
   );
 }
 
 export default function LandlordApplicationsPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]">Loading...</div>}>
       <LandlordApplicationsContent />
     </Suspense>
   );

@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,10 +21,10 @@ import { RentalApplication, Property } from '@/types';
 import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { TenantRoute } from '@/features/auth/protected-route';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 
 const TENANT_APP_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -35,6 +34,7 @@ function TenantApplicationsContent() {
   const { cancelApplication } = useApplications(user?.id || '', 'tenant');
   const { showToast } = useToast();
   const { openChat } = useChatWidget();
+  const t = useTranslations();
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const { beginRequest } = useLatestRequest();
   const { page, limit, updateQueryParams } = usePaginationUrlSync({
@@ -89,7 +89,7 @@ function TenantApplicationsContent() {
       setHasLoadedOnce(true);
     } catch (err: any) {
       if (err?.name === 'AbortError' || !req.isCurrent()) return;
-      setFetchError(err instanceof Error ? err.message : 'Failed to load applications');
+      setFetchError(err instanceof Error ? err.message : t.common.toasts.failedToLoad);
       setHasLoadedOnce(true);
     } finally {
       if (req.isCurrent()) {
@@ -128,10 +128,10 @@ function TenantApplicationsContent() {
     setIsCancelling(true);
     try {
       await cancelApplication(appToCancel);
-      showToast('success', 'Application cancelled successfully');
+      showToast('success', t.common.tenant.applicationCancelled);
       await loadApplications();
     } catch (error) {
-      showToast('error', 'Failed to cancel application');
+      showToast('error', t.common.tenant.failedToCancel);
     } finally {
       setIsCancelling(false);
       setCancelDialogOpen(false);
@@ -145,8 +145,7 @@ function TenantApplicationsContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
@@ -171,18 +170,16 @@ function TenantApplicationsContent() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <TenantRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <>
+        <div>
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-foreground mb-2">My Applications</h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.tenant.myApplications}</h1>
             <p className="text-muted-foreground">
-              Track your rental applications and their status
+              {t.common.tenant.myApplicationsSubtitle}
             </p>
           </div>
 
@@ -192,20 +189,20 @@ function TenantApplicationsContent() {
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search by property or area..."
-                aria-label="Search my applications"
+                placeholder={t.common.tenant.searchApplications}
+                aria-label={t.common.tenant.searchMyApplications}
                 className="pl-9"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {[
-                ['all', 'All'],
-                ['submitted', 'Submitted'],
-                ['under_review', 'Under Review'],
-                ['shortlisted', 'Shortlisted'],
-                ['selected', 'Selected'],
-                ['rejected', 'Rejected'],
-                ['withdrawn', 'Withdrawn'],
+                ['all', t.common.tenant.statusAll],
+                ['submitted', t.common.tenant.statusSubmitted],
+                ['under_review', t.common.tenant.statusUnderReview],
+                ['shortlisted', t.common.tenant.statusShortlisted],
+                ['selected', t.common.tenant.statusSelected],
+                ['rejected', t.common.tenant.statusRejected],
+                ['withdrawn', t.common.tenant.statusWithdrawn],
               ].map(([value, label]) => (
                 <Button
                   key={value}
@@ -226,7 +223,7 @@ function TenantApplicationsContent() {
               <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
               <p className="font-medium text-foreground mb-3">{fetchError}</p>
               <Button variant="outline" size="sm" onClick={loadApplications}>
-                Try Again
+                {t.common.landlord.tryAgain}
               </Button>
             </CardContent>
           </Card>
@@ -235,12 +232,12 @@ function TenantApplicationsContent() {
             <CardContent className="p-12 text-center">
               <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
               <h2 className="text-xl font-semibold text-foreground mb-2">
-                {searchQuery || statusFilter !== 'all' ? 'No matching applications found' : 'No applications yet'}
+                {searchQuery || statusFilter !== 'all' ? t.common.tenant.noMatchingApplications : t.common.tenant.noApplicationsYet}
               </h2>
               <p className="text-muted-foreground mb-6">
                 {searchQuery || statusFilter !== 'all'
-                  ? 'Try adjusting your search or filter status'
-                  : 'Browse properties and submit applications to rent'}
+                  ? t.common.tenant.tryAdjustingFilter
+                  : t.common.tenant.browsePropertiesToApply}
               </p>
               {searchQuery || statusFilter !== 'all' ? (
                 <Button
@@ -250,11 +247,11 @@ function TenantApplicationsContent() {
                     updateQueryParams({ search: undefined, status: undefined, page: 1 });
                   }}
                 >
-                  Clear Filters
+                  {t.common.landlord.clearFilters}
                 </Button>
               ) : (
                 <Button asChild>
-                  <Link href="/properties">Browse Properties</Link>
+                  <Link href="/properties">{t.common.tenant.browseProperties}</Link>
                 </Button>
               )}
             </CardContent>
@@ -290,7 +287,7 @@ function TenantApplicationsContent() {
                             {app.verifiedVisitId && (
                               <Badge variant="outline" className="text-xs bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-300 gap-1">
                                 <CheckCircle2 className="h-3 w-3 text-green-600" />
-                                Verified Visitor
+                                {t.common.tenant.verifiedVisitor}
                               </Badge>
                             )}
                             <Badge
@@ -308,17 +305,17 @@ function TenantApplicationsContent() {
 
                           <div className="flex flex-wrap items-center gap-4 text-xs mb-3">
                             <div className="font-medium text-foreground">
-                              {formatCurrency(app.property?.rent || 0)}/month
+                              {formatCurrency(app.property?.rent || 0)}{t.common.landlord.perMonth}
                             </div>
                             {app.proposedRent && app.proposedRent !== app.property?.rent && (
                               <div className="text-primary font-medium">
-                                Proposed: {formatCurrency(app.proposedRent)}/mo
+                                {t.common.tenant.proposed}: {formatCurrency(app.proposedRent)}{t.common.landlord.perMo}
                               </div>
                             )}
                             {app.moveInDate && (
                               <div className="flex items-center text-muted-foreground">
                                 <Calendar className="h-3.5 w-3.5 mr-1" />
-                                Move-in: {formatDate(app.moveInDate)}
+                                {t.common.tenant.moveIn}: {formatDate(app.moveInDate)}
                               </div>
                             )}
                           </div>
@@ -331,7 +328,7 @@ function TenantApplicationsContent() {
                             <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 my-2">
                               <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
                               <span>
-                                <strong>Shortlisted!</strong> Landlord has shortlisted your application. Direct contact info has been unlocked for your interview.
+                                <strong>{t.common.tenant.statusShortlisted}!</strong> {t.common.tenant.shortlistedMessage}
                               </span>
                             </div>
                           )}
@@ -341,7 +338,7 @@ function TenantApplicationsContent() {
                               <div className="flex items-center gap-2">
                                 <Award className="h-4 w-4 text-green-600 shrink-0" />
                                 <span>
-                                  <strong>Congratulations!</strong> You have been selected as the new tenant. Proceed with lease signing and escrow deposit.
+                                  <strong>{t.common.tenant.selectedMessage.split('!')[0]}!</strong> {t.common.tenant.selectedMessage.split('!')[1]?.trim() || ''}
                                 </span>
                               </div>
                             </div>
@@ -349,7 +346,7 @@ function TenantApplicationsContent() {
 
                           {app.coverNote && (
                             <p className="text-xs text-muted-foreground line-clamp-2 mt-2 bg-muted/40 p-2 rounded-md">
-                              <span className="font-medium text-foreground">Cover Note:</span> {app.coverNote}
+                              <span className="font-medium text-foreground">{t.common.tenant.coverNote}:</span> {app.coverNote}
                             </p>
                           )}
                         </div>
@@ -364,7 +361,7 @@ function TenantApplicationsContent() {
                           className="h-8 px-3 text-xs"
                         >
                           <MessageSquare className="h-3.5 w-3.5 mr-1" />
-                          Message
+                          {t.common.tenant.message}
                         </Button>
                       )}
                       {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review') && (
@@ -376,7 +373,7 @@ function TenantApplicationsContent() {
                         >
                           <Link href="/tenant/profile-documents">
                             <Upload className="h-3.5 w-3.5 mr-1" />
-                            Manage Docs
+                            {t.common.tenant.manageDocs}
                           </Link>
                         </Button>
                       )}
@@ -392,7 +389,7 @@ function TenantApplicationsContent() {
                           className="h-8 px-3 text-xs"
                         >
                           <Pencil className="h-3.5 w-3.5 mr-1" />
-                          Edit
+                          {t.common.tenant.edit}
                         </Button>
                       )}
                       {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review' || app.status?.toLowerCase() === 'shortlisted') && (
@@ -403,7 +400,7 @@ function TenantApplicationsContent() {
                           disabled={isCancelling}
                           className="h-8 px-3 text-xs"
                         >
-                          Withdraw
+                          {t.common.tenant.withdraw}
                         </Button>
                       )}
                       {app.status?.toLowerCase() === 'selected' && (
@@ -417,7 +414,7 @@ function TenantApplicationsContent() {
                             className="h-8 px-3 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
                           >
                             <FileSignature className="h-3.5 w-3.5 mr-1" />
-                            Review Lease
+                            {t.common.tenant.reviewLease}
                           </Button>
                           <Button
                             size="sm"
@@ -429,7 +426,7 @@ function TenantApplicationsContent() {
                             className="h-8 px-3 text-xs"
                           >
                             <CreditCard className="h-3.5 w-3.5 mr-1" />
-                            Escrow Deposit
+                            {t.common.tenant.escrowDeposit}
                           </Button>
                         </>
                       )}
@@ -532,26 +529,21 @@ function TenantApplicationsContent() {
           }}
         />
       )}
-    </PageLayout>
-    </TenantRoute>
+    </>
   );
 }
 
 export default function TenantApplicationsPage() {
   return (
     <Suspense fallback={
-      <TenantRoute>
-        <PageLayout>
-          <div className="container mx-auto px-4 py-8">
-            <Skeleton variant="text" className="h-9 w-48 mb-6" />
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
-              ))}
-            </div>
-          </div>
-        </PageLayout>
-      </TenantRoute>
+      <div>
+        <Skeleton variant="text" className="h-9 w-48 mb-6" />
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}><CardContent className="p-6"><Skeleton className="h-24 w-full" /></CardContent></Card>
+          ))}
+        </div>
+      </div>
     }>
       <TenantApplicationsContent />
     </Suspense>

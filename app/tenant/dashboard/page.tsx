@@ -1,19 +1,17 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Heart, Calendar, FileText, MapPin, Search } from 'lucide-react';
+import { Heart, Calendar, FileText, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useVisits } from '@/features/visits/visit-service';
 import { useApplications } from '@/features/applications/application-service';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useEffect, useState, useRef } from 'react';
-import { TenantRoute } from '@/features/auth/protected-route';
 import { apiClient } from '@/lib/api-client';
 import { useTranslations } from '@/i18n';
 
@@ -21,7 +19,7 @@ export default function TenantDashboardPage() {
   const { user } = useAuth();
   const { visits, fetchVisits } = useVisits(user?.id || '', 'tenant');
   const { applications, fetchApplications } = useApplications(user?.id || '', 'tenant');
-  const { favourites, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const { favourites, isLoading: isFavouritesLoading } = useFavourites();
   const t = useTranslations();
   const [isLoading, setIsLoading] = useState(true);
   const [visitsWithProperties, setVisitsWithProperties] = useState<any[]>([]);
@@ -34,12 +32,11 @@ export default function TenantDashboardPage() {
       Promise.all([
         fetchVisits(),
         fetchApplications(),
-        fetchFavourites(),
       ]).finally(() => {
         setIsLoading(false);
       });
     }
-  }, [user?.id, fetchVisits, fetchApplications, fetchFavourites]);
+  }, [user?.id, fetchVisits, fetchApplications]);
 
   // Fetch property details for visits
   useEffect(() => {
@@ -83,16 +80,15 @@ export default function TenantDashboardPage() {
     }
   }, [applications]);
 
-  if (isLoading) {
+  if (isLoading || isFavouritesLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-64 mb-2" />
             <Skeleton variant="text" className="h-5 w-96" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            {[1, 2, 3, 4].map((i) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            {[1, 2, 3].map((i) => (
               <Card key={i}>
                 <CardContent className="p-6">
                   <Skeleton variant="text" className="h-5 w-24 mb-2" />
@@ -102,7 +98,6 @@ export default function TenantDashboardPage() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -110,21 +105,19 @@ export default function TenantDashboardPage() {
   const pendingApplications = applications.filter(a => a.status === 'pending' || a.status === 'shortlisted').length;
 
   return (
-    <TenantRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
+    <div>
+      {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {t.common.dashboard.welcome}, {user?.name}!
             </h1>
-            <p className="text-muted-foreground">
+            <p className="text-gray-600 dark:text-gray-400">
               Here&apos;s what&apos;s happening with your rental journey
             </p>
           </div>
 
         {/* Stats Cards - Clickable */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
           <Link href="/tenant/favourites" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
               <CardContent className="p-5 sm:p-6">
@@ -165,23 +158,6 @@ export default function TenantDashboardPage() {
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <FileText className="h-6 w-6" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-          <Link href="/properties" className="group">
-            <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.browse}</p>
-                    <p className="text-xs font-bold text-teal-600 dark:text-teal-400 group-hover:text-primary transition-colors">
-                      {t.common.nav.browse} →
-                    </p>
-                  </div>
-                  <div className="h-11 w-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Search className="h-6 w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -298,7 +274,5 @@ export default function TenantDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </PageLayout>
-    </TenantRoute>
   );
 }

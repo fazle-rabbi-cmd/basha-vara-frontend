@@ -1,16 +1,16 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, X, User, FileText, Calendar, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { Bell, User, FileText, Calendar, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useNotifications } from '@/features/notifications/notification-service';
+import { useNotifications } from '@/features/notifications/notification-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useRouter } from 'next/navigation';
 import { Notification } from '@/types';
 
 export function NotificationDropdown() {
-  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading, setNotifications, setUnreadCount } = useNotifications();
+  const { notifications, unreadCount, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead, isLoading } = useNotifications();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -42,19 +42,15 @@ export function NotificationDropdown() {
     setIsOpen(!isOpen);
   };
 
-  const handleNotificationClick = async (notification: Notification) => {
-    console.log('Notification clicked:', notification.id, notification.isRead);
+  const handleNotificationClick = (notification: Notification) => {
     setIsOpen(false);
 
-    // Optimistic UI update: immediately update local state
     if (!notification.isRead) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      void markAsRead(notification.id, true).catch((error) => {
+        console.error('Failed to mark notification as read:', error);
+      });
     }
 
-    // Navigate immediately (don't wait for API)
     const isLandlord = user?.roles?.includes('landlord');
     const isTenant = user?.roles?.includes('tenant');
 
@@ -68,25 +64,14 @@ export function NotificationDropdown() {
       router.push(`/property-detail?id=${notification.data.propertyId}`);
     }
 
-    // Mark as read in background (with rollback on error)
-    if (!notification.isRead) {
-      try {
-        await markAsRead(notification.id, true); // Skip server fetch since we did optimistic update
-      } catch (error) {
-        console.error('Failed to mark notification as read:', error);
-        // Rollback optimistic update on error
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === notification.id ? { ...n, isRead: false } : n))
-        );
-        setUnreadCount((prev) => prev + 1);
-      }
-    }
   };
 
   const handleMarkAllAsRead = async () => {
-    await markAllAsRead();
-    // Refresh notifications list and unread count from server
-    await fetchNotifications();
+    try {
+      await markAllAsRead();
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+    }
   };
 
   const getNotificationIcon = (type: string) => {
@@ -153,7 +138,9 @@ export function NotificationDropdown() {
         variant="ghost"
         size="sm"
         onClick={handleToggle}
-        className="relative"
+        aria-label="Notifications"
+        title="Notifications"
+        className="relative h-10 w-10 p-0"
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -167,7 +154,7 @@ export function NotificationDropdown() {
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 bg-background border border-border rounded-lg shadow-lg z-50 max-h-[500px] flex flex-col">
+        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] bg-background border border-border rounded-lg shadow-lg z-50 max-h-[500px] flex flex-col sm:w-96">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold text-lg">Notifications</h3>
             {unreadCount > 0 && (

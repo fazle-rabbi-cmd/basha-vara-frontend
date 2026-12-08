@@ -13,6 +13,8 @@ import { CapacitorNativeProvider } from "@/components/shared/capacitor-native-pr
 import { PlatformProvider } from "@/lib/platform/platform-context";
 import { ChatWidget } from "@/components/features/messaging/chat-widget";
 import { ChatWidgetProvider } from "@/components/features/messaging/chat-widget-context";
+import { NotificationProvider } from "@/features/notifications/notification-context";
+import { FavouriteProvider } from "@/features/favourites/favourite-context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -85,22 +87,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <LocaleProvider>
             <AuthProvider>
-              <ToastProvider>
-                <PushNotificationsProvider>
-                  <PlatformProvider>
-                    <CapacitorNativeProvider>
-                      <ErrorBoundary>
-                        <ChatWidgetProvider>
-                          <StartupSplash />
-                          {children}
-                          <UpdateModal />
-                          <ChatWidget />
-                        </ChatWidgetProvider>
-                      </ErrorBoundary>
-                    </CapacitorNativeProvider>
-                  </PlatformProvider>
-                </PushNotificationsProvider>
-              </ToastProvider>
+              <NotificationProvider>
+                <FavouriteProvider>
+                  <ToastProvider>
+                    <PushNotificationsProvider>
+                      <PlatformProvider>
+                        <CapacitorNativeProvider>
+                          <ErrorBoundary>
+                            <ChatWidgetProvider>
+                              <StartupSplash />
+                              {children}
+                              <UpdateModal />
+                              <ChatWidget />
+                            </ChatWidgetProvider>
+                          </ErrorBoundary>
+                        </CapacitorNativeProvider>
+                      </PlatformProvider>
+                    </PushNotificationsProvider>
+                  </ToastProvider>
+                </FavouriteProvider>
+              </NotificationProvider>
             </AuthProvider>
           </LocaleProvider>
         </ThemeProvider>

@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Header } from './header';
+import { PublicNavbar } from './public-navbar';
 import { Footer } from './footer';
-import { MobileAppHeader } from './mobile-app-header';
-import { WebMobileHeader } from './web-mobile-header';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { usePlatform } from '@/lib/platform/platform-context';
+import { cn } from '@/lib/utils';
 
 interface PageLayoutProps {
   children: React.ReactNode;
@@ -29,42 +28,24 @@ export function PageLayout({
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
-      {/* Top Header: Different for each platform */}
-      {!hideHeader && (
-        <>
-          {/* Desktop Web Header */}
-          <div className="hidden md:block" suppressHydrationWarning>
-            <Header />
-          </div>
-          {/* Mobile Web Header (browser on mobile) - Different from Capacitor app */}
-          {isMounted && !isNative && (
-            <div className="block md:hidden" suppressHydrationWarning>
-              <WebMobileHeader />
-            </div>
-          )}
-          {/* Capacitor App Header - Native-style navigation */}
-          {isMounted && isNative && (
-            <div className="block md:hidden" suppressHydrationWarning>
-              <MobileAppHeader />
-            </div>
-          )}
-        </>
-      )}
+    <div className="flex min-h-dvh flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+      {!hideHeader && <PublicNavbar />}
 
-      {/* Main Content Area */}
-      <main className={`flex-1 w-full max-w-full ${isMounted && isMobile && !hideBottomNav ? 'pb-20 md:pb-0' : ''}`}>
+      <main
+        className={cn(
+          'w-full max-w-full flex-1',
+          isMounted && isNative && isMobile && !hideBottomNav && 'pb-20 md:pb-0',
+        )}
+      >
         {children}
       </main>
 
-      {/* Desktop Web Footer: Shown only on desktop web, completely hidden on mobile/native */}
-      {isMounted && !hideFooter && !isNative && (
-        <div className="hidden md:block">
+      {!hideFooter && (
+        <div className={cn(isMounted && isNative ? 'hidden' : 'block')}>
           <Footer />
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar: Only shown in Capacitor app, not web mobile */}
       {isMounted && !hideBottomNav && isNative && (
         <div className="block md:hidden">
           <MobileBottomNav />

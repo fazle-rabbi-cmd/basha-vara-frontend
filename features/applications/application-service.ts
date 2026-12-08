@@ -2,6 +2,7 @@
 import React from 'react';
 import { RentalApplication, ApplicationStatus } from '@/types';
 import { apiClient } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 export const applicationService = {
   // Get applications for tenant
@@ -101,9 +102,11 @@ export const useApplications = (arg1?: string, arg2?: string, arg3?: string) => 
   const [pagination, setPagination] = React.useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const latestQueryRef = React.useRef<{ page?: number; pageSize?: number; search?: string; status?: string } | undefined>(undefined);
 
   const fetchApplications = React.useCallback(async (query?: { page?: number; pageSize?: number; search?: string; status?: string }) => {
     if (!userId) return;
+    latestQueryRef.current = query;
     setIsLoading(true);
     setError(null);
     try {
@@ -140,6 +143,10 @@ export const useApplications = (arg1?: string, arg2?: string, arg3?: string) => 
       setIsLoading(false);
     }
   }, [userId, userRole, propertyId]);
+
+  React.useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/applications')) void fetchApplications(latestQueryRef.current);
+  }), [fetchApplications]);
 
   const updateStatus = async (id: string, status: ApplicationStatus) => {
     try {

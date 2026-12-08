@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,7 +41,7 @@ import {
 import Link from 'next/link';
 import { useProperties } from '@/features/properties/property-service';
 import { useAuth } from '@/features/auth/auth-context';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { useToast } from '@/components/shared/toast';
 import { AmenityDisplay } from '@/components/shared/amenity-display';
 import { useState, useEffect, useCallback } from 'react';
@@ -62,6 +61,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { apiClient } from '@/lib/api-client';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 const PropertyMap = dynamic(() => import('@/components/shared/property-map').then(mod => ({ default: mod.PropertyMap })), {
   ssr: false,
@@ -97,7 +97,7 @@ function formatTime12h(timeStr?: string | null): string {
 export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   const { fetchProperty } = useProperties();
   const { user, isAuthenticated } = useAuth();
-  const { toggleFavourite, isFavourited, fetchFavourites } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite, isFavourited } = useFavourites();
   const { showToast } = useToast();
   const [property, setProperty] = useState<Property | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -198,11 +198,14 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   useEffect(() => {
     loadProperty();
     if (isAuthenticated && user?.id && user.role?.includes('tenant')) {
-      fetchFavourites();
       fetchVerifiedVisit();
       fetchApplicationStatus();
     }
-  }, [loadProperty, isAuthenticated, user?.id, user?.role, fetchFavourites]);
+  }, [loadProperty, isAuthenticated, user?.id, user?.role]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/properties')) void loadProperty();
+  }), [loadProperty]);
 
   const handleToggleFavourite = async () => {
     if (!isAuthenticated) {
@@ -275,7 +278,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
   if (isLoading) {
     return (
-      <PageLayout>
         <div className="w-full max-w-full overflow-x-hidden">
           <div className="container mx-auto px-4 py-6 sm:py-8">
             <div className="mb-6">
@@ -321,13 +323,11 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
             </div>
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   if (!property) {
     return (
-      <PageLayout>
         <div className="container mx-auto px-4 py-8">
           <div className="text-center py-12">
             <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -338,7 +338,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
             </Button>
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -359,7 +358,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   } : null);
 
   return (
-    <PageLayout>
+    <>
       <div className="w-full max-w-full overflow-x-hidden">
         {/* Mobile e bottom bar er jonno extra padding (pb-28), desktop e normal */}
         <div className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
@@ -1100,6 +1099,6 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </PageLayout>
+    </>
   );
 }

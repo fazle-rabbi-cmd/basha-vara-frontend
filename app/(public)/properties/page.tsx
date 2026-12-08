@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -16,7 +15,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useProperties } from '@/features/properties/property-service';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -44,7 +43,7 @@ function parseOptionalNumber(val: string | null): number | undefined {
 function PropertiesPageContent() {
   const { properties, isLoading, error, fetchProperties, pagination } = useProperties();
   const { user, isAuthenticated } = useAuth();
-  const { toggleFavourite, isFavourited } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite, isFavourited } = useFavourites();
   const { isMobile, triggerHaptic } = usePlatform();
   const t = useTranslations();
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
@@ -414,7 +413,6 @@ function PropertiesPageContent() {
     (draftFilters.maxRent < rentRange.min || draftFilters.maxRent > rentRange.max);
 
   return (
-    <PageLayout>
       <div className="container mx-auto px-4 py-6 sm:py-8">
         {/* Header */}
         <div className="mb-6 sm:mb-8">
@@ -1155,7 +1153,6 @@ function PropertiesPageContent() {
           </div>
         )}
       </div>
-    </PageLayout>
   );
 }
 

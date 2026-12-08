@@ -14,6 +14,7 @@ import {
   RegisterData,
 } from '@/types';
 import { normalizePaginatedResponse } from '@/lib/pagination';
+import { emitApiMutation, subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -24,6 +25,14 @@ const API_BASE_URL =
 const cache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_DURATION = 2 * 60 * 1000;
 const pendingRequests = new Map<string, Promise<any>>();
+let cacheVersion = 0;
+
+subscribeToApiMutations(({ crossTab }) => {
+  if (!crossTab) return;
+  cacheVersion += 1;
+  cache.clear();
+  pendingRequests.clear();
+});
 
 export interface LandlordVisitQuery {
   page?: number;
@@ -235,14 +244,15 @@ async function fetchJson<T>(
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const method = options.method || 'GET';
   const cacheKey = `${method}:${url}`;
+  const requestCacheVersion = cacheVersion;
 
-  // Request deduplication - prevent duplicate simultaneous requests
-  if (method === 'GET' && !isRetry && pendingRequests.has(cacheKey)) {
+  // Request deduplication - prevent duplicate simultaneous requests (skip when caller passes AbortSignal so one caller aborting never cancels another)
+  if (method === 'GET' && !isRetry && !options.signal && pendingRequests.has(cacheKey)) {
     return pendingRequests.get(cacheKey) as Promise<T>;
   }
 
   // Check cache for GET requests (unless bypassing cache)
-  if (method === 'GET' && typeof window !== 'undefined' && !bypassCache) {
+  if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && !options.signal) {
     const cached = cache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
       return cached.data as T;
@@ -265,92 +275,99 @@ async function fetchJson<T>(
   }
 
   const requestPromise = (async () => {
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers,
-        credentials: 'include',
-      });
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
 
-      const contentType = response.headers.get('content-type') || '';
-      const isJson = contentType.includes('application/json');
-      const data = isJson ? await response.json() : await response.text();
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data = isJson ? await response.json() : await response.text();
 
-      if (!response.ok) {
-        // Handle 401 Unauthorized - clear token and redirect to login
-        // BUT don't redirect if this is an auth endpoint (login/register/google) or already on login page
-        if (response.status === 401) {
-          const isAuthEndpoint =
-            endpoint.includes('/auth/login') ||
-            endpoint.includes('/auth/register') ||
-            endpoint.includes('/auth/refresh') ||
-            endpoint.includes('/auth/forgot-password') ||
-            endpoint.includes('/auth/reset-password') ||
-            endpoint.includes('/auth/set-password') ||
-            endpoint.includes('/auth/google');
-          const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname.includes('/login');
+    if (!response.ok) {
+      // Handle 401 Unauthorized - clear token and redirect to login
+      // BUT don't redirect if this is an auth endpoint (login/register/google) or already on login page
+      if (response.status === 401) {
+        const isAuthEndpoint =
+          endpoint.includes('/auth/login') ||
+          endpoint.includes('/auth/register') ||
+          endpoint.includes('/auth/refresh') ||
+          endpoint.includes('/auth/forgot-password') ||
+          endpoint.includes('/auth/reset-password') ||
+          endpoint.includes('/auth/set-password') ||
+          endpoint.includes('/auth/google');
+        const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname.includes('/login');
 
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('basha_vara_token');
-            // Only redirect if not on auth endpoint and not already on login page
-            if (!isAuthEndpoint && !isOnLoginPage) {
-              window.location.href = '/login';
-            }
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('basha_vara_token');
+          // Only redirect if not on auth endpoint and not already on login page
+          if (!isAuthEndpoint && !isOnLoginPage) {
+            window.location.href = '/login';
           }
-          // For auth endpoints, show the actual error message from backend
-          // For other endpoints, show generic session expired message
-          const errorMessage = isAuthEndpoint
-            ? (typeof data === 'object' && data?.message
-                ? Array.isArray(data.message)
-                  ? data.message.join(', ')
-                  : data.message
-                : response.statusText || 'Authentication failed')
-            : 'Session expired. Please log in again.';
-
-          throw new ApiError(errorMessage, 401, data);
         }
+        // For auth endpoints, show the actual error message from backend
+        // For other endpoints, show generic session expired message
+        const errorMessage = isAuthEndpoint
+          ? (typeof data === 'object' && data?.message
+              ? Array.isArray(data.message)
+                ? data.message.join(', ')
+                : data.message
+              : response.statusText || 'Authentication failed')
+          : 'Session expired. Please log in again.';
 
-        // Retry on 5xx errors or network failures
-        if (retries > 0 && (response.status >= 500 || !response.status)) {
-          await new Promise((resolve) => setTimeout(resolve, delay));
-          return fetchJson<T>(endpoint, options, retries - 1, delay * 2, bypassCache, true);
-        }
-
-        const errorMessage =
-          (typeof data === 'object' && data?.message)
-            ? Array.isArray(data.message)
-              ? data.message.join(', ')
-              : data.message
-            : response.statusText || 'Request failed';
-
-        throw new ApiError(errorMessage, response.status, data);
+        throw new ApiError(errorMessage, 401, data);
       }
 
-      // Cache successful GET responses (unless bypassing cache)
-      if (method === 'GET' && typeof window !== 'undefined' && !bypassCache) {
-        const cacheKey = `${method}:${url}`;
-        cache.set(cacheKey, { data, timestamp: Date.now() });
+      // Retry on 5xx errors or network failures
+      if (retries > 0 && (response.status >= 500 || !response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return fetchJson<T>(endpoint, options, retries - 1, delay * 2, bypassCache, true);
       }
 
-      return data as T;
-    } finally {
-      // Clean up pending request
-      if (method === 'GET' && !isRetry) {
-        pendingRequests.delete(cacheKey);
+      const errorMessage =
+        (typeof data === 'object' && data?.message)
+          ? Array.isArray(data.message)
+            ? data.message.join(', ')
+            : data.message
+          : response.statusText || 'Request failed';
+
+      throw new ApiError(errorMessage, response.status, data);
+    }
+
+    // Cache successful GET responses (unless bypassing cache)
+    if (method !== 'GET' && typeof window !== 'undefined') {
+      clearCache();
+      if (!endpoint.startsWith('/auth/')) {
+        emitApiMutation(endpoint, method);
       }
     }
+
+    if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && requestCacheVersion === cacheVersion) {
+      cache.set(cacheKey, { data, timestamp: Date.now() });
+    }
+
+    return data as T;
   })();
 
-  // Store promise for deduplication
-  if (method === 'GET' && !isRetry) {
+  // Store promise for deduplication and clean up once settled
+  if (method === 'GET' && !isRetry && !options.signal) {
     pendingRequests.set(cacheKey, requestPromise);
+    const cleanupPending = () => {
+      if (pendingRequests.get(cacheKey) === requestPromise) {
+        pendingRequests.delete(cacheKey);
+      }
+    };
+    void requestPromise.then(cleanupPending, cleanupPending);
   }
 
   return requestPromise;
 }
 
 export function clearCache() {
+  cacheVersion += 1;
   cache.clear();
+  pendingRequests.clear();
 }
 
 export const apiClient = {
@@ -571,10 +588,10 @@ export const apiClient = {
       if (userId) query.append('userId', userId);
       if (propertyId) query.append('propertyId', propertyId);
       const q = query.toString();
-      return fetchJson<any[]>(`/messages${q ? `?${q}` : ''}`);
+      return fetchJson<any[]>(`/messages${q ? `?${q}` : ''}`, {}, 3, 1000, true);
     },
     getConversations: async () => {
-      return fetchJson<any[]>('/messages/conversations');
+      return fetchJson<any[]>('/messages/conversations', {}, 3, 1000, true);
     },
     markAsRead: async (messageId: string) => {
       return fetchJson<any>(`/messages/${messageId}/read`, {
@@ -1239,7 +1256,7 @@ export const apiClient = {
       const qs = query.toString();
       const res = await fetchJson<any>(`/notifications${qs ? `?${qs}` : ''}`, {
         signal: requestOptions?.signal,
-      });
+      }, 3, 1000, true);
       return normalizePaginatedResponse(
         res,
         normalized?.limit ?? 20,
@@ -1257,7 +1274,7 @@ export const apiClient = {
     },
 
     getUnreadCount: async (): Promise<number> => {
-      const res = await fetchJson<{ count: number }>('/notifications/unread-count');
+      const res = await fetchJson<{ count: number }>('/notifications/unread-count', {}, 3, 1000, true);
       return res?.count || 0;
     },
 

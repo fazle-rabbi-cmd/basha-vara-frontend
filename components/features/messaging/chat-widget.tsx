@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, X, Minimize2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
@@ -11,6 +11,7 @@ import { webSocketService } from '@/lib/websocket';
 import { ChatList } from './chat-list';
 import { ChatThread } from './chat-thread';
 import { Badge } from '@/components/ui/badge';
+import { useChatWidget } from './chat-widget-context';
 
 interface Conversation {
   userId: string;
@@ -38,6 +39,7 @@ export function ChatWidget() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { isConnected } = useWebSocket();
+  const { setUnreadCount } = useChatWidget();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -49,36 +51,52 @@ export function ChatWidget() {
   const [totalUnread, setTotalUnread] = useState(0);
   const widgetRef = useRef<HTMLDivElement>(null);
 
-  // Fetch conversations and unread count
+  const fetchConversations = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const data = await apiClient.messages.getConversations();
+      setConversations(data || []);
+      const unread = data?.reduce((sum: number, conv: any) => sum + conv.unreadCount, 0) || 0;
+      setTotalUnread(unread);
+      setUnreadCount(unread);
+    } catch (error) {
+      console.error('Failed to fetch conversations', error);
+    }
+  }, [user?.id, setUnreadCount]);
+
   useEffect(() => {
     if (!user?.id) return;
 
-    const fetchConversations = async () => {
-      try {
-        const data = await apiClient.messages.getConversations();
-        setConversations(data || []);
-        const unread = data?.reduce((sum: number, conv: any) => sum + conv.unreadCount, 0) || 0;
-        setTotalUnread(unread);
-      } catch (error) {
-        console.error('Failed to fetch conversations', error);
+    void fetchConversations();
+
+    const handleNewMessage = (data: any) => {
+      if (data.senderId === user.id || data.receiverId === user.id) {
+        setMessages((previous) => previous.some((message) => message.id === data.id)
+          ? previous
+          : [...previous, data]);
+        void fetchConversations();
       }
     };
 
-    fetchConversations();
-
-    // Listen for new messages via WebSocket
-    const handleNewMessage = (data: any) => {
-      if (data.senderId === user.id || data.receiverId === user.id) {
-        fetchConversations();
+    const handleMessagesRead = (data: { senderId: string; receiverId: string }) => {
+      if (data.senderId === user.id) {
+        setMessages((previous) => previous.map((message) =>
+          message.senderId === user.id && message.receiverId === data.receiverId
+            ? { ...message, isRead: true }
+            : message
+        ));
       }
+      void fetchConversations();
     };
 
     webSocketService.onNewMessage(handleNewMessage);
+    webSocketService.onMessagesRead(handleMessagesRead);
 
     return () => {
       webSocketService.offNewMessage(handleNewMessage);
+      webSocketService.offMessagesRead(handleMessagesRead);
     };
-  }, [user?.id]);
+  }, [user?.id, fetchConversations]);
 
   // Listen for custom event to open chat with specific user
   useEffect(() => {
@@ -131,6 +149,7 @@ export function ChatWidget() {
           selectedConversation.property?.id
         );
         setMessages(data || []);
+        await fetchConversations();
 
         // Mark conversation as read
         await apiClient.messages.markConversationAsRead(selectedConversation.userId);
@@ -144,6 +163,7 @@ export function ChatWidget() {
           )
         );
         setTotalUnread((prev) => Math.max(0, prev - selectedConversation.unreadCount));
+        setUnreadCount((prev) => Math.max(0, prev - selectedConversation.unreadCount));
       } catch (error) {
         showToast('error', 'Failed to load messages');
       } finally {
@@ -152,7 +172,7 @@ export function ChatWidget() {
     };
 
     fetchMessages();
-  }, [selectedConversation, user?.id]);
+  }, [selectedConversation, user?.id, fetchConversations]);
 
   // Listen for new messages in selected conversation
   useEffect(() => {
@@ -202,6 +222,7 @@ export function ChatWidget() {
           selectedConversation.property?.id
         );
         setMessages(data || []);
+        await fetchConversations();
       }
       setNewMessage('');
     } catch (error: any) {

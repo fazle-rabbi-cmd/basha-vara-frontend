@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense } from 'react';
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AlertCircle } from 'lucide-react';
@@ -15,7 +14,6 @@ function PropertyDetailContentWrapper() {
 
   if (!id) {
     return (
-      <PageLayout>
         <div className="container mx-auto px-4 py-8">
           <div className="text-center py-12">
             <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -26,7 +24,6 @@ function PropertyDetailContentWrapper() {
             </Button>
           </div>
         </div>
-      </PageLayout>
     );
   }
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,35 +12,48 @@ import { useVisits } from '@/features/visits/visit-service';
 import { useApplications } from '@/features/applications/application-service';
 import { apiClient } from '@/lib/api-client';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
-import { useEffect, useState, useRef } from 'react';
-import { LandlordRoute } from '@/features/auth/protected-route';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { useTranslations } from '@/i18n';
+import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
 export default function LandlordDashboardPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { visits, fetchVisits } = useVisits(user?.id || '', 'landlord');
   const { applications, fetchApplications } = useApplications(user?.id || '', 'landlord');
+  const t = useTranslations();
   const [properties, setProperties] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [visitsWithProperties, setVisitsWithProperties] = useState<any[]>([]);
   const [applicationsWithProperties, setApplicationsWithProperties] = useState<any[]>([]);
   const hasLoadedRef = useRef(false);
 
+  const loadProperties = useCallback(async () => {
+    try {
+      const result = await apiClient.properties.getMyProperties({ limit: 50 });
+      setProperties(Array.isArray(result) ? result : result.data);
+    } catch {
+      setProperties([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (user?.id && !hasLoadedRef.current) {
       hasLoadedRef.current = true;
       setIsLoading(true);
       Promise.all([
-        apiClient.properties.getMyProperties({ limit: 50 })
-          .then((res) => setProperties(Array.isArray(res) ? res : res.data))
-          .catch(() => setProperties([])),
+        loadProperties(),
         fetchVisits(),
         fetchApplications(),
       ]).finally(() => {
         setIsLoading(false);
       });
     }
-  }, [user?.id, fetchVisits, fetchApplications]);
+  }, [user?.id, fetchVisits, fetchApplications, loadProperties]);
+
+  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
+    if (endpoint.includes('/properties')) void loadProperties();
+  }), [loadProperties]);
 
   // Fetch property details for visits
   useEffect(() => {
@@ -87,8 +99,7 @@ export default function LandlordDashboardPage() {
 
   if (isLoading) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-72" />
@@ -104,7 +115,6 @@ export default function LandlordDashboardPage() {
             ))}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
@@ -113,16 +123,14 @@ export default function LandlordDashboardPage() {
   const pendingApplications = applications.filter(a => a.status === 'pending' || a.status === 'submitted' || a.status === 'under_review').length;
 
   return (
-    <LandlordRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
+    <div>
+      {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              Landlord Dashboard
+              {t.common.landlord.dashboard}
             </h1>
             <p className="text-muted-foreground">
-              Manage your properties and applications
+              {t.common.landlord.dashboardSubtitle}
             </p>
           </div>
 
@@ -133,7 +141,7 @@ export default function LandlordDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Properties</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.totalProperties}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{properties.length}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -148,7 +156,7 @@ export default function LandlordDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Available Units</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.availableUnits}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{availableProperties}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -163,7 +171,7 @@ export default function LandlordDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Visit Requests</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.visitRequests}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -178,7 +186,7 @@ export default function LandlordDashboardPage() {
               <CardContent className="p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Applications</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.applications}</p>
                     <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
                   </div>
                   <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -196,16 +204,16 @@ export default function LandlordDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Visit Requests</CardTitle>
+                <CardTitle>{t.common.landlord.recentVisitRequests}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/landlord/visits">View All</Link>
+                  <Link href="/landlord/visits">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {visitsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No visit requests yet
+                  {t.common.landlord.noVisitRequests}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -238,16 +246,16 @@ export default function LandlordDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Recent Applications</CardTitle>
+                <CardTitle>{t.common.landlord.recentApplications}</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/landlord/applications">View All</Link>
+                  <Link href="/landlord/applications">{t.common.dashboard.viewAll}</Link>
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {applicationsWithProperties.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No applications yet
+                  {t.common.landlord.noApplications}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -283,23 +291,21 @@ export default function LandlordDashboardPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold text-foreground mb-1">
-                  List a new property
+                  {t.common.landlord.listNewProperty}
                 </h3>
                 <p className="text-muted-foreground">
-                  Add your property to reach thousands of potential tenants
+                  {t.common.landlord.listNewPropertyDesc}
                 </p>
               </div>
               <Button size="lg" asChild>
                 <Link href="/landlord/properties">
                   <Plus className="h-5 w-5 mr-2" />
-                  Add Property
+                  {t.common.landlord.addProperty}
                 </Link>
               </Button>
             </div>
           </CardContent>
         </Card>
       </div>
-    </PageLayout>
-    </LandlordRoute>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +22,6 @@ import { apiClient, clearCache } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { Property, ListingStatus } from '@/types';
-import { AdminRoute } from '@/features/auth/protected-route';
 import { Pagination } from '@/components/ui/pagination';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
@@ -131,19 +129,10 @@ function AdminPropertiesModerationContent() {
   };
 
   return (
-    <AdminRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
-        {/* Breadcrumb / Top Bar */}
+    <div>
+        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <Link href="/admin/dashboard" className="hover:text-primary transition-colors">
-                Admin Console
-              </Link>
-              <span>/</span>
-              <span className="text-foreground font-medium">Property Moderation</span>
-            </div>
             <h1 className="text-3xl font-bold tracking-tight text-foreground">
               Property Moderation & Catalog
             </h1>
@@ -343,27 +332,21 @@ function AdminPropertiesModerationContent() {
           scrollTargetRef={resultsTopRef}
           ariaLabel="Admin properties pagination"
         />
-      </div>
-    </PageLayout>
-    </AdminRoute>
+    </div>
   );
 }
 
 export default function AdminPropertiesModerationPage() {
   return (
     <Suspense fallback={
-      <AdminRoute>
-        <PageLayout>
-          <div className="container mx-auto px-4 py-8">
-            <Skeleton className="h-10 w-64 mb-6" />
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-6"><Skeleton className="h-20 w-full" /></Card>
-              ))}
-            </div>
-          </div>
-        </PageLayout>
-      </AdminRoute>
+      <div>
+        <Skeleton className="h-10 w-64 mb-6" />
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="p-6"><Skeleton className="h-20 w-full" /></Card>
+          ))}
+        </div>
+      </div>
     }>
       <AdminPropertiesModerationContent />
     </Suspense>

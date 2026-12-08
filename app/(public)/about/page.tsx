@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Building2, Shield, Users, Target } from 'lucide-react';
 import { useTranslations } from '@/i18n';
@@ -8,7 +7,6 @@ import { useTranslations } from '@/i18n';
 export default function AboutPage() {
   const t = useTranslations();
   return (
-    <PageLayout>
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-12">
@@ -97,6 +95,5 @@ export default function AboutPage() {
           </Card>
         </div>
       </div>
-    </PageLayout>
   );
 }

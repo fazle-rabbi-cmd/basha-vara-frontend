@@ -1,6 +1,5 @@
 'use client';
 
-import { PageLayout } from '@/components/layout/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -8,20 +7,19 @@ import { Pagination } from '@/components/ui/pagination';
 import { ArrowRight, Heart, RefreshCw, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
-import { useFavourites } from '@/features/favourites/favourite-service';
+import { useFavourites } from '@/features/favourites/favourite-context';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { Property } from '@/types';
 import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { PropertyCard } from '@/components/shared/property-card';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
-import { TenantRoute } from '@/features/auth/protected-route';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 
 const FAVOURITE_PAGE_SIZES = [12, 24, 48] as const;
 
 function TenantFavouritesContent() {
   const { user } = useAuth();
-  const { toggleFavourite } = useFavourites(user?.id || '', user?.role || '');
+  const { toggleFavourite } = useFavourites();
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const { beginRequest } = useLatestRequest();
   const { page, limit, updateQueryParams } = usePaginationUrlSync({
@@ -86,8 +84,7 @@ function TenantFavouritesContent() {
 
   if (isLoading && !hasLoadedOnce) {
     return (
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+      <div>
           <div className="mb-8">
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
@@ -96,14 +93,11 @@ function TenantFavouritesContent() {
             {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} />)}
           </div>
         </div>
-      </PageLayout>
     );
   }
 
   return (
-    <TenantRoute>
-      <PageLayout>
-        <div className="container mx-auto px-4 py-8">
+    <div>
           <div ref={resultsTopRef} className="flex items-center justify-between mb-8">
             <div>
               <h1 className="text-3xl font-bold text-foreground mb-1">Saved Properties</h1>
@@ -171,24 +165,18 @@ function TenantFavouritesContent() {
           </>
         )}
       </div>
-    </PageLayout>
-    </TenantRoute>
   );
 }
 
 export default function TenantFavouritesPage() {
   return (
     <Suspense fallback={
-      <TenantRoute>
-        <PageLayout>
-          <div className="container mx-auto px-4 py-8">
-            <Skeleton variant="text" className="h-9 w-48 mb-6" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} />)}
-            </div>
-          </div>
-        </PageLayout>
-      </TenantRoute>
+      <div>
+        <Skeleton variant="text" className="h-9 w-48 mb-6" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => <PropertyCardSkeleton key={i} />)}
+        </div>
+      </div>
     }>
       <TenantFavouritesContent />
     </Suspense>

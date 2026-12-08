@@ -33,7 +33,6 @@ import {
   FileText,
   DollarSign,
   ShieldCheck,
-  ChevronDown,
   TrendingUp,
   CheckCircle2
 } from 'lucide-react';
@@ -79,7 +78,6 @@ function SettingsPageContent() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [hasPassword, setHasPassword] = useState<boolean | undefined>(user?.hasPassword);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [menuCollapsed, setMenuCollapsed] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [completionDetails, setCompletionDetails] = useState<{
@@ -136,25 +134,6 @@ function SettingsPageContent() {
     newPassword: '',
     confirmPassword: '',
   });
-
-  // Tabs - computed after user is loaded to avoid hydration mismatch
-  const [tabs, setTabs] = useState<Array<{ id: string; label: string; icon: any }>>([]);
-
-  useEffect(() => {
-    if (user) {
-      setTabs([
-        { id: 'profile', label: t.common.settings.profile, icon: User },
-        ...(user.roles?.includes('tenant') ? [{ id: 'tenant-profile', label: t.common.settings.tenantDetails, icon: User }] : []),
-        ...(user.roles?.includes('tenant') ? [{ id: 'documents', label: t.common.settings.documents, icon: FileText }] : []),
-        { id: 'location', label: t.common.settings.location, icon: MapPin },
-        { id: 'notifications', label: t.common.settings.notifications, icon: Bell },
-        { id: 'contact-privacy', label: t.common.settings.contactPrivacy, icon: Shield },
-        { id: 'security', label: t.common.settings.security, icon: Lock },
-        { id: 'appearance', label: t.common.settings.appearance, icon: Globe },
-        { id: 'account', label: t.common.settings.account, icon: Settings },
-      ]);
-    }
-  }, [user, t]);
 
   useEffect(() => {
     if (user) {
@@ -484,7 +463,11 @@ function SettingsPageContent() {
       user,
       profile: profileData,
       notifications,
-      privacy,
+      privacy: {
+        emailVisibility,
+        phoneVisibility,
+        revealContactAfterMilestone,
+      },
       exportDate: new Date().toISOString(),
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -579,49 +562,9 @@ function SettingsPageContent() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            {/* Sidebar */}
-            <div className="lg:col-span-1">
-              <Card>
-                <CardContent className="p-4">
-                  {/* Mobile collapse toggle - only visible on mobile */}
-                  <button
-                    onClick={() => setMenuCollapsed(!menuCollapsed)}
-                    className="lg:hidden w-full flex items-center justify-between px-4 py-2 mb-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <span>{t.common.forms.menu}</span>
-                    {menuCollapsed ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 rotate-180" />
-                    )}
-                  </button>
-                  <nav className={`space-y-1 max-h-[70vh] overflow-y-auto ${menuCollapsed ? 'hidden lg:block' : ''}`} suppressHydrationWarning>
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          router.push(`/settings?tab=${tab.id}`);
-                        }}
-                        className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                          activeTab === tab.id
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted'
-                        }`}
-                        suppressHydrationWarning
-                      >
-                        <tab.icon className="h-4 w-4" />
-                        <span>{tab.label}</span>
-                      </button>
-                    ))}
-                  </nav>
-                </CardContent>
-              </Card>
-            </div>
-
+          <div className="grid grid-cols-1 gap-6">
             {/* Main Content */}
-            <div className="lg:col-span-3" suppressHydrationWarning>
+            <div suppressHydrationWarning>
               {activeTab === 'profile' && (
                 <Card>
                   <CardHeader>
@@ -1310,7 +1253,7 @@ function SettingsPageContent() {
 
 export default function SettingsPage() {
   return (
-    <DashboardLayout pageTitle="Settings">
+    <DashboardLayout>
       <Suspense fallback={<div className="flex items-center justify-center min-h-64">Loading...</div>}>
         <SettingsPageContent />
       </Suspense>

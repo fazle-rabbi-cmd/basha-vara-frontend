@@ -275,94 +275,90 @@ async function fetchJson<T>(
   }
 
   const requestPromise = (async () => {
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers,
-        credentials: 'include',
-      });
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
 
-      const contentType = response.headers.get('content-type') || '';
-      const isJson = contentType.includes('application/json');
-      const data = isJson ? await response.json() : await response.text();
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data = isJson ? await response.json() : await response.text();
 
-      if (!response.ok) {
-        // Handle 401 Unauthorized - clear token and redirect to login
-        // BUT don't redirect if this is an auth endpoint (login/register/google) or already on login page
-        if (response.status === 401) {
-          const isAuthEndpoint =
-            endpoint.includes('/auth/login') ||
-            endpoint.includes('/auth/register') ||
-            endpoint.includes('/auth/refresh') ||
-            endpoint.includes('/auth/forgot-password') ||
-            endpoint.includes('/auth/reset-password') ||
-            endpoint.includes('/auth/set-password') ||
-            endpoint.includes('/auth/google');
-          const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname.includes('/login');
+    if (!response.ok) {
+      // Handle 401 Unauthorized - clear token and redirect to login
+      // BUT don't redirect if this is an auth endpoint (login/register/google) or already on login page
+      if (response.status === 401) {
+        const isAuthEndpoint =
+          endpoint.includes('/auth/login') ||
+          endpoint.includes('/auth/register') ||
+          endpoint.includes('/auth/refresh') ||
+          endpoint.includes('/auth/forgot-password') ||
+          endpoint.includes('/auth/reset-password') ||
+          endpoint.includes('/auth/set-password') ||
+          endpoint.includes('/auth/google');
+        const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname.includes('/login');
 
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('basha_vara_token');
-            // Only redirect if not on auth endpoint and not already on login page
-            if (!isAuthEndpoint && !isOnLoginPage) {
-              window.location.href = '/login';
-            }
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('basha_vara_token');
+          // Only redirect if not on auth endpoint and not already on login page
+          if (!isAuthEndpoint && !isOnLoginPage) {
+            window.location.href = '/login';
           }
-          // For auth endpoints, show the actual error message from backend
-          // For other endpoints, show generic session expired message
-          const errorMessage = isAuthEndpoint
-            ? (typeof data === 'object' && data?.message
-                ? Array.isArray(data.message)
-                  ? data.message.join(', ')
-                  : data.message
-                : response.statusText || 'Authentication failed')
-            : 'Session expired. Please log in again.';
-
-          throw new ApiError(errorMessage, 401, data);
         }
+        // For auth endpoints, show the actual error message from backend
+        // For other endpoints, show generic session expired message
+        const errorMessage = isAuthEndpoint
+          ? (typeof data === 'object' && data?.message
+              ? Array.isArray(data.message)
+                ? data.message.join(', ')
+                : data.message
+              : response.statusText || 'Authentication failed')
+          : 'Session expired. Please log in again.';
 
-        // Retry on 5xx errors or network failures
-        if (retries > 0 && (response.status >= 500 || !response.status)) {
-          await new Promise((resolve) => setTimeout(resolve, delay));
-          return fetchJson<T>(endpoint, options, retries - 1, delay * 2, bypassCache, true);
-        }
-
-        const errorMessage =
-          (typeof data === 'object' && data?.message)
-            ? Array.isArray(data.message)
-              ? data.message.join(', ')
-              : data.message
-            : response.statusText || 'Request failed';
-
-        throw new ApiError(errorMessage, response.status, data);
+        throw new ApiError(errorMessage, 401, data);
       }
 
-      // Cache successful GET responses (unless bypassing cache)
-      if (method !== 'GET' && typeof window !== 'undefined') {
-        clearCache();
-        if (!endpoint.startsWith('/auth/')) {
-          emitApiMutation(endpoint, method);
-        }
+      // Retry on 5xx errors or network failures
+      if (retries > 0 && (response.status >= 500 || !response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return fetchJson<T>(endpoint, options, retries - 1, delay * 2, bypassCache, true);
       }
 
-      if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && requestCacheVersion === cacheVersion) {
-        const cacheKey = `${method}:${url}`;
-        cache.set(cacheKey, { data, timestamp: Date.now() });
-      }
+      const errorMessage =
+        (typeof data === 'object' && data?.message)
+          ? Array.isArray(data.message)
+            ? data.message.join(', ')
+            : data.message
+          : response.statusText || 'Request failed';
 
-      return data as T;
-    } finally {
-      // Clean up pending request
-      if (method === 'GET' && !isRetry && !options.signal) {
-        if (pendingRequests.get(cacheKey) === requestPromise) {
-          pendingRequests.delete(cacheKey);
-        }
+      throw new ApiError(errorMessage, response.status, data);
+    }
+
+    // Cache successful GET responses (unless bypassing cache)
+    if (method !== 'GET' && typeof window !== 'undefined') {
+      clearCache();
+      if (!endpoint.startsWith('/auth/')) {
+        emitApiMutation(endpoint, method);
       }
     }
+
+    if (method === 'GET' && typeof window !== 'undefined' && !bypassCache && requestCacheVersion === cacheVersion) {
+      cache.set(cacheKey, { data, timestamp: Date.now() });
+    }
+
+    return data as T;
   })();
 
-  // Store promise for deduplication
+  // Store promise for deduplication and clean up once settled
   if (method === 'GET' && !isRetry && !options.signal) {
     pendingRequests.set(cacheKey, requestPromise);
+    const cleanupPending = () => {
+      if (pendingRequests.get(cacheKey) === requestPromise) {
+        pendingRequests.delete(cacheKey);
+      }
+    };
+    void requestPromise.then(cleanupPending, cleanupPending);
   }
 
   return requestPromise;

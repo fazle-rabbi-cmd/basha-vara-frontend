@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
-  Bell,
   ChevronDown,
   Languages,
   LayoutDashboard,
@@ -159,18 +158,6 @@ export function UserAccountMenu({
                 <span>{t.common.nav.dashboard}</span>
               </Link>
             )}
-            <Link
-              href="/notifications"
-              role="menuitem"
-              onClick={() => setIsOpen(false)}
-              className={cn(
-                'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors hover:bg-muted',
-                pathname === '/notifications' ? 'bg-primary/10 font-medium text-primary' : 'text-foreground',
-              )}
-            >
-              <Bell className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t.common.nav.notifications}</span>
-            </Link>
             <Link
               href="/settings"
               role="menuitem"

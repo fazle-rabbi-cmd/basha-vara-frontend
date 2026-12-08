@@ -146,6 +146,8 @@ describe('Navigation and application shell components', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByText('nadia@example.com')).toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: /Tenant/ })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /Settings/i })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: /Notifications/i })).not.toBeInTheDocument();
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -171,6 +173,7 @@ describe('Navigation and application shell components', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Toggle language' }));
       expect(mockToggleLocale).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'Open account menu' })).not.toBeInTheDocument();
     });
 
     it('renders PublicNavbar for guests and language toggle cleanly', () => {

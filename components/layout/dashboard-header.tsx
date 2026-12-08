@@ -1,19 +1,16 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Languages, Menu, MessageSquare, Moon, Sun } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/auth-context';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 import { useTranslations } from '@/i18n';
-import { getHeaderActionForRole, getNavLabel, resolveActiveWorkspaceRole } from '@/lib/navigation-config';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 import { NotificationDropdown } from './notification-dropdown';
 import { AppBreadcrumbs } from './app-breadcrumbs';
-import { UserAccountMenu } from './user-account-menu';
 
 interface DashboardHeaderProps {
   onMobileMenuOpen: () => void;
@@ -29,9 +26,6 @@ export function DashboardHeader({ onMobileMenuOpen, pageTitle }: DashboardHeader
   const t = useTranslations();
 
   const activeRole = resolveActiveWorkspaceRole(pathname, user);
-  const isLandlordPropertiesPage = pathname.replace(/\/+$/, '') === '/landlord/properties';
-  const headerAction = isLandlordPropertiesPage ? null : getHeaderActionForRole(activeRole, pathname);
-  const navLabels = t.common.nav as Record<string, string>;
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/75 pt-[env(safe-area-inset-top,0px)]">
@@ -50,28 +44,14 @@ export function DashboardHeader({ onMobileMenuOpen, pageTitle }: DashboardHeader
           <AppBreadcrumbs pageTitle={pageTitle} />
         </div>
 
-        {/* Right: Contextual CTA + Utility Controls + Account */}
+        {/* Right: Utility Controls */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5" suppressHydrationWarning>
-          {headerAction && (
-            <Button
-              variant="outline"
-              size="sm"
-              asChild
-              className="hidden xl:inline-flex h-9 gap-1.5 rounded-lg border-border/80 px-3 text-xs font-medium"
-            >
-              <Link href={headerAction.href}>
-                <headerAction.icon className="h-3.5 w-3.5 text-primary" />
-                <span>{getNavLabel(headerAction, navLabels)}</span>
-              </Link>
-            </Button>
-          )}
-
           <button
             type="button"
             onClick={openInbox}
             aria-label={t.common.nav.messages}
             title={t.common.nav.messages}
-            className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:hidden"
           >
             <MessageSquare className="h-[18px] w-[18px]" />
             {chatUnreadCount > 0 && (
@@ -87,7 +67,7 @@ export function DashboardHeader({ onMobileMenuOpen, pageTitle }: DashboardHeader
             type="button"
             onClick={toggleLocale}
             aria-label="Toggle language"
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="hidden h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:inline-flex"
           >
             <Languages className="h-4 w-4 shrink-0" />
             <span>{locale === 'en' ? 'EN' : 'বাং'}</span>
@@ -101,8 +81,6 @@ export function DashboardHeader({ onMobileMenuOpen, pageTitle }: DashboardHeader
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-
-          <UserAccountMenu showWorkspaceLink={false} showPreferencesInMenu />
         </div>
       </div>
     </header>

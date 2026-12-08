@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Languages,
+  LayoutDashboard,
   LogOut,
   Moon,
   Sun,
@@ -88,15 +89,17 @@ export function DashboardSidebar({
     return 0;
   };
 
-  const renderNavSections = (compact: boolean, onNavigate?: () => void) => (
+  const renderNavSections = (compact: boolean, onNavigate?: () => void, isMobile = false) => (
     <div className="space-y-5">
       {sections.map((section, sectionIdx) => {
         const sectionLabel = getNavLabel(section, navLabels);
+        const isMarketplaceSection = section.id.includes('marketplace');
         return (
           <div
             key={section.id}
             className={cn(
               compact && sectionIdx > 0 && 'border-t border-border/60 pt-3',
+              isMobile && !isMarketplaceSection && sectionIdx > 0 && 'border-t border-border/80 pt-4',
             )}
           >
             {!compact && (
@@ -105,6 +108,24 @@ export function DashboardSidebar({
               </p>
             )}
             <ul className="space-y-1">
+              {isMobile && isMarketplaceSection && (
+                <li>
+                  <Link
+                    href="/"
+                    onClick={onNavigate}
+                    aria-current={pathname === '/' ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+                      pathname === '/'
+                        ? 'bg-primary/10 font-semibold text-primary'
+                        : 'text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <LayoutDashboard className="h-[18px] w-[18px] shrink-0" />
+                    <span>Home</span>
+                  </Link>
+                </li>
+              )}
               {section.items.map((item) => {
                 const itemKey = item.id || item.href;
                 const label = getNavLabel(item, navLabels);
@@ -284,24 +305,29 @@ export function DashboardSidebar({
   const renderAccountFooter = (compact: boolean, includeMobilePrefs = false) => (
     <div className="space-y-2">
       {includeMobilePrefs && (
-        <div className="grid grid-cols-2 gap-2 pb-1">
-          <button
-            type="button"
-            onClick={toggleLocale}
-            className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <Languages className="h-4 w-4 text-muted-foreground" />
-            <span>{locale === 'en' ? 'English' : 'বাংলা'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-muted-foreground" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
-            <span>{theme === 'dark' ? t.common.nav.lightTheme : t.common.nav.darkTheme}</span>
-          </button>
-        </div>
+        <>
+          <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            {t.common.nav.preferences}
+          </h2>
+          <div className="grid grid-cols-2 gap-2 pb-1">
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Languages className="h-4 w-4 text-muted-foreground" />
+              <span>{locale === 'en' ? 'English' : 'বাংলা'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-muted-foreground" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
+              <span>{theme === 'dark' ? t.common.nav.lightTheme : t.common.nav.darkTheme}</span>
+            </button>
+          </div>
+        </>
       )}
 
       <div
@@ -450,7 +476,7 @@ export function DashboardSidebar({
       >
         <nav aria-label="Workspace drawer" className="px-3 py-4">
           {renderWorkspaceSwitcher(false, onMobileClose)}
-          {renderNavSections(false, onMobileClose)}
+          {renderNavSections(false, onMobileClose, true)}
         </nav>
       </MobileNavigationDrawer>
     </>

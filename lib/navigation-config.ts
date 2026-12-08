@@ -390,6 +390,23 @@ export function getHeaderActionForRole(
   }
 }
 
+export function getSettingsTabsForRole(role: WorkspaceRole | null): Array<{ id: string; label: string; labelKey: string; icon: LucideIcon }> {
+  if (!role) return [];
+
+  const sections = getNavSectionsForRole(role);
+  const accountSection = sections.find((section) => section.id === `${role}-account`);
+  const settingsItem = accountSection?.items.find((item) => item.id === `${role}-settings`);
+
+  if (!settingsItem?.children) return [];
+
+  return settingsItem.children.map((child) => ({
+    id: child.href.split('=')[1] || child.id,
+    label: child.label,
+    labelKey: child.labelKey || child.label,
+    icon: child.icon as LucideIcon,
+  }));
+}
+
 export function getBreadcrumbsForPath(
   pathname: string,
   user?: Pick<User, 'role' | 'roles'> | null,

@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   webDir: 'out',
   server: {
     androidScheme: 'https',
-    cleartext: true,
+    cleartext: false,
     url: 'https://basha-vara-frontend-beta.vercel.app',
     // Use live URL for OTA updates - no APK rebuild needed for UI changes
   },

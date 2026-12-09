@@ -14,6 +14,7 @@ interface Message {
   messageType: string;
   isRead: boolean;
   createdAt: string;
+  _isTemp?: boolean;
   sender?: {
     id: string;
     fullName: string;

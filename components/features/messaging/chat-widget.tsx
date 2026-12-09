@@ -31,6 +31,7 @@ interface Conversation {
     senderId: string;
     createdAt: string;
     isRead: boolean;
+    _isTemp?: boolean;
   };
   unreadCount: number;
 }
@@ -71,11 +72,26 @@ export function ChatWidget() {
 
     const handleNewMessage = (data: any) => {
       if (data.senderId === user.id || data.receiverId === user.id) {
-        setMessages((previous) => previous.some((message) => message.id === data.id)
-          ? previous
-          : [...previous, data]);
-        void fetchConversations();
+        setMessages((previous) => {
+          const hasTempMessage = previous.some((m) => m._isTemp && m.senderId === data.senderId && m.content === data.content);
+          if (hasTempMessage) {
+            const updated = previous.map((m) => (m._isTemp && m.senderId === data.senderId && m.content === data.content ? data : m));
+            void fetchConversations();
+            return updated;
+          }
+          const hasMessage = previous.some((message) => message.id === data.id);
+          if (!hasMessage) {
+            void fetchConversations();
+            return [...previous, data];
+          }
+          return previous;
+        });
       }
+    };
+
+    const handleMessageError = (data: any) => {
+      showToast('error', data.error || 'Failed to send message');
+      setMessages((prev) => prev.filter((m) => !m._isTemp));
     };
 
     const handleMessagesRead = (data: { senderId: string; receiverId: string }) => {
@@ -90,10 +106,12 @@ export function ChatWidget() {
     };
 
     webSocketService.onNewMessage(handleNewMessage);
+    webSocketService.onMessageError(handleMessageError);
     webSocketService.onMessagesRead(handleMessagesRead);
 
     return () => {
       webSocketService.offNewMessage(handleNewMessage);
+      webSocketService.offMessageError(handleMessageError);
       webSocketService.offMessagesRead(handleMessagesRead);
     };
   }, [user?.id, fetchConversations]);
@@ -163,7 +181,7 @@ export function ChatWidget() {
           )
         );
         setTotalUnread((prev) => Math.max(0, prev - selectedConversation.unreadCount));
-        setUnreadCount((prev) => Math.max(0, prev - selectedConversation.unreadCount));
+        setUnreadCount(Math.max(0, totalUnread - selectedConversation.unreadCount));
       } catch (error) {
         showToast('error', 'Failed to load messages');
       } finally {
@@ -183,37 +201,66 @@ export function ChatWidget() {
         (data.senderId === user.id && data.receiverId === selectedConversation.userId) ||
         (data.senderId === selectedConversation.userId && data.receiverId === user.id);
       if (isThisConversation) {
-        setMessages((prev) =>
-          prev.some((m) => m.id === data.id) ? prev : [...prev, data]
-        );
+        setMessages((prev) => {
+          const hasTempMessage = prev.some((m) => m._isTemp && m.senderId === data.senderId && m.content === data.content);
+          if (hasTempMessage) {
+            return prev.map((m) => (m._isTemp && m.senderId === data.senderId && m.content === data.content ? data : m));
+          }
+          return prev.some((m) => m.id === data.id) ? prev : [...prev, data];
+        });
       }
     };
 
+    const handleMessageError = (data: any) => {
+      showToast('error', data.error || 'Failed to send message');
+      setMessages((prev) => prev.filter((m) => !m._isTemp));
+    };
+
     webSocketService.onNewMessage(handleNewMessage);
+    webSocketService.onMessageError(handleMessageError);
 
     return () => {
       webSocketService.offNewMessage(handleNewMessage);
+      webSocketService.offMessageError(handleMessageError);
     };
-  }, [user?.id, selectedConversation]);
+  }, [user?.id, selectedConversation, showToast]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !user?.id || !selectedConversation) return;
 
+    const messageContent = newMessage.trim();
     setIsSending(true);
+    setNewMessage('');
+
     try {
       if (isConnected) {
+        const tempId = `temp-${Date.now()}`;
+        const tempMessage = {
+          id: tempId,
+          senderId: user.id,
+          receiverId: selectedConversation.userId,
+          content: messageContent,
+          messageType: 'TEXT',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+          propertyId: selectedConversation.property?.id,
+          _isTemp: true,
+        };
+
+        setMessages((prev) => [...prev, tempMessage]);
+
         webSocketService.sendMessage({
           senderId: user.id,
           receiverId: selectedConversation.userId,
-          content: newMessage.trim(),
+          content: messageContent,
           messageType: 'TEXT',
           propertyId: selectedConversation.property?.id,
         });
       } else {
         await apiClient.messages.send({
           receiverId: selectedConversation.userId,
-          content: newMessage.trim(),
+          content: messageContent,
           messageType: 'TEXT',
           propertyId: selectedConversation.property?.id,
         });
@@ -224,9 +271,9 @@ export function ChatWidget() {
         setMessages(data || []);
         await fetchConversations();
       }
-      setNewMessage('');
     } catch (error: any) {
       showToast('error', error.message || 'Failed to send message');
+      setNewMessage(messageContent);
     } finally {
       setIsSending(false);
     }

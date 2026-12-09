@@ -20,6 +20,7 @@ interface Message {
   messageType: string;
   isRead: boolean;
   createdAt: string;
+  _isTemp?: boolean;
   sender?: {
     id: string;
     fullName: string;
@@ -77,14 +78,19 @@ export function MessageThread({ userId, propertyId, onClose }: MessageThreadProp
           (data.senderId === user.id && data.receiverId === userId) ||
           (data.senderId === userId && data.receiverId === user.id);
         if (isThisConversation) {
-          setMessages((prev) =>
-            prev.some((m) => m.id === data.id) ? prev : [...prev, data]
-          );
+          setMessages((prev) => {
+            const hasTempMessage = prev.some((m) => m._isTemp && m.senderId === data.senderId && m.content === data.content);
+            if (hasTempMessage) {
+              return prev.map((m) => (m._isTemp && m.senderId === data.senderId && m.content === data.content ? data : m));
+            }
+            return prev.some((m) => m.id === data.id) ? prev : [...prev, data];
+          });
         }
       };
 
       const handleMessageError = (data: any) => {
         showToast('error', data.error || 'Failed to send message');
+        setMessages((prev) => prev.filter((m) => !m._isTemp));
       };
 
       const handleMessagesRead = (data: { senderId: string; receiverId: string }) => {
@@ -115,30 +121,46 @@ export function MessageThread({ userId, propertyId, onClose }: MessageThreadProp
     e.preventDefault();
     if (!newMessage.trim() || !user?.id) return;
 
+    const messageContent = newMessage.trim();
     setIsSending(true);
+    setNewMessage('');
+
     try {
       if (isConnected) {
-        // Send via WebSocket
+        const tempId = `temp-${Date.now()}`;
+        const tempMessage = {
+          id: tempId,
+          senderId: user.id,
+          receiverId: userId,
+          content: messageContent,
+          messageType: 'TEXT',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+          propertyId,
+          _isTemp: true,
+        };
+
+        setMessages((prev) => [...prev, tempMessage]);
+
         sendWsMessage({
           senderId: user.id,
           receiverId: userId,
-          content: newMessage.trim(),
+          content: messageContent,
           messageType: 'TEXT',
           propertyId,
         });
       } else {
-        // Fallback to REST API
         await apiClient.messages.send({
           receiverId: userId,
-          content: newMessage.trim(),
+          content: messageContent,
           messageType: 'TEXT',
           propertyId,
         });
         await fetchMessages();
       }
-      setNewMessage('');
     } catch (error: any) {
       showToast('error', error.message || 'Failed to send message');
+      setNewMessage(messageContent);
     } finally {
       setIsSending(false);
     }

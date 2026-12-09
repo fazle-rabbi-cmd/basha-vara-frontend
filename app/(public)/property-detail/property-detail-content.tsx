@@ -477,41 +477,41 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                   </div>
 
                   {/* Building & Unit Specifications Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-muted/30 border border-border/80 rounded-xl text-sm">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 p-2.5 sm:p-3.5 bg-muted/30 border border-border/80 rounded-xl text-xs sm:text-sm">
                     {property.floor !== undefined && property.floor !== null && (
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-background border shrink-0">
-                          <Layers className="h-4 w-4 text-primary" />
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
+                          <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs text-muted-foreground truncate">Floor Level</div>
-                          <div className="font-semibold text-foreground truncate">
+                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Floor Level</div>
+                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
                             {formatFloor(property.floor, property.totalFloors)}
                           </div>
                         </div>
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-lg bg-background border shrink-0">
-                        <Home className="h-4 w-4 text-primary" />
+                    <div className="flex items-center gap-2">
+                      <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
+                        <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs text-muted-foreground truncate">Property Type</div>
-                        <div className="font-semibold text-foreground capitalize truncate">
+                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Property Type</div>
+                        <div className="font-semibold text-foreground text-xs sm:text-sm capitalize truncate">
                           {property.propertyType || 'Apartment'}
                         </div>
                       </div>
                     </div>
 
                     {property.balconyCount !== undefined && property.balconyCount !== null && (
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-background border shrink-0">
-                          <Sun className="h-4 w-4 text-primary" />
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
+                          <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs text-muted-foreground truncate">Balconies</div>
-                          <div className="font-semibold text-foreground truncate">
+                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Balconies</div>
+                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
                             {property.balconyCount} {property.balconyCount === 1 ? 'balcony' : 'balconies'}
                           </div>
                         </div>
@@ -519,26 +519,26 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                     )}
 
                     {property.totalFloors !== undefined && property.totalFloors !== null && (
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-background border shrink-0">
-                          <Building2 className="h-4 w-4 text-primary" />
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
+                          <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs text-muted-foreground truncate">Total Floors</div>
-                          <div className="font-semibold text-foreground truncate">
+                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Total Floors</div>
+                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
                             {property.totalFloors} floors
                           </div>
                         </div>
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2.5 col-span-2 sm:col-span-1">
-                      <div className="p-2 rounded-lg bg-background border shrink-0">
-                        <ShieldCheck className="h-4 w-4 text-primary" />
+                    <div className="flex items-center gap-2 col-span-2 sm:col-span-1">
+                      <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
+                        <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs text-muted-foreground truncate">Security Deposit</div>
-                        <div className="font-semibold text-foreground truncate">
+                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Security Deposit</div>
+                        <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
                           {property.deposit ? formatCurrency(property.deposit) : 'Negotiable / None'}
                         </div>
                       </div>

@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { MapPin, Bed, Bath, Maximize, Heart, ImageOff, Camera, Pencil, Eye, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -78,8 +79,8 @@ export const PropertyCard = memo(function PropertyCard({
               onLoad={() => setImageLoaded(true)}
               onError={() => setImageError(true)}
             />
-            {/* Soft gradient scrim */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/15" />
+            {/* Bottom gradient for better text contrast */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
           </>
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -88,31 +89,9 @@ export const PropertyCard = memo(function PropertyCard({
           </div>
         )}
 
-        {/* Status Pill on top-left of image */}
-        <div className="absolute left-3 top-3 z-10">
-          <PropertyStatusPill status={property.status} />
-        </div>
-
-        {/* Favourite Button (top right) */}
-        {!isLandlordView && showFavouriteButton && (
-          <button
-            type="button"
-            aria-label={isFavourited ? 'Remove from favourites' : 'Save to favourites'}
-            aria-pressed={isFavourited}
-            onClick={handleFavouriteClick}
-            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md backdrop-blur-md transition-all hover:bg-background hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <Heart
-              className={`h-[18px] w-[18px] transition-colors ${
-                isFavourited ? 'fill-rose-500 text-rose-500' : 'text-foreground/80 hover:text-foreground'
-              }`}
-            />
-          </button>
-        )}
-
-        {/* Photo count pill */}
+        {/* Photo count pill - bottom right, more visible */}
         {hasPhoto && photoCount > 1 && (
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md shadow-sm">
+          <span className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md shadow-md">
             <Camera className="h-3 w-3" aria-hidden="true" />
             {photoCount}
           </span>
@@ -121,14 +100,16 @@ export const PropertyCard = memo(function PropertyCard({
 
       {/* Content */}
       <CardContent className="flex flex-1 flex-col p-4 sm:p-5">
-        {/* Price Tag */}
-        <div className="mb-2 flex items-baseline justify-between gap-2">
+        {/* Price & Status Row */}
+        <div className="mb-2 flex items-start justify-between gap-2">
           <div className="flex items-baseline gap-1">
             <span className="text-2xl font-extrabold tracking-tight text-teal-600 dark:text-teal-400">
               {formatCurrency(property.rent)}
             </span>
             <span className="text-xs font-medium text-muted-foreground">/ month</span>
           </div>
+          {/* Status Badge - moved to content area for better visibility */}
+          <PropertyStatusPill status={property.status} />
         </div>
 
         {/* Title */}
@@ -178,6 +159,26 @@ export const PropertyCard = memo(function PropertyCard({
             </span>
           </div>
         </div>
+
+        {/* Favourite Button - moved to bottom for clean design */}
+        {!isLandlordView && showFavouriteButton && (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant={isFavourited ? 'default' : 'outline'}
+              size="sm"
+              className="w-full h-9 rounded-xl"
+              onClick={handleFavouriteClick}
+            >
+              <Heart
+                className={`mr-1.5 h-4 w-4 transition-colors ${
+                  isFavourited ? 'fill-rose-500 text-rose-500' : ''
+                }`}
+              />
+              {isFavourited ? 'Saved' : 'Save'}
+            </Button>
+          </div>
+        )}
 
         {/* Landlord Actions */}
         {isLandlordView && (

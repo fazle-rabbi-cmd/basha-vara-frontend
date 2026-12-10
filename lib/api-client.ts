@@ -12,6 +12,7 @@ import {
   PaginatedResponse,
   LoginCredentials,
   RegisterData,
+  SystemPermission,
 } from '@/types';
 import { normalizePaginatedResponse } from '@/lib/pagination';
 import { emitApiMutation, subscribeToApiMutations } from '@/lib/app-mutation-events';
@@ -218,8 +219,19 @@ export function normalizeUser(raw: any): User {
       bio: raw.landlordProfile.bio || undefined,
     } : undefined,
     hasPassword: typeof raw.hasPassword === 'boolean' ? raw.hasPassword : undefined,
-    role: primaryRole,
+    role: (raw.activeRole ? String(raw.activeRole).toLowerCase() : primaryRole) as UserRole,
+    activeRole: (raw.activeRole ? String(raw.activeRole).toLowerCase() : primaryRole) as UserRole,
     roles: rolesArray,
+    permissions: Array.isArray(raw.effectivePermissions)
+      ? raw.effectivePermissions
+      : Array.isArray(raw.permissions)
+        ? raw.permissions
+        : [],
+    effectivePermissions: Array.isArray(raw.effectivePermissions)
+      ? raw.effectivePermissions
+      : Array.isArray(raw.permissions)
+        ? raw.permissions
+        : [],
     status: raw.status || 'ACTIVE',
     emailVisibility: raw.emailVisibility || 'MASKED',
     phoneVisibility: raw.phoneVisibility || 'MASKED',
@@ -468,6 +480,12 @@ export const apiClient = {
 
   // Users & Profiles
   users: {
+    getActiveRole: async () => fetchJson<{ activeRole: string; assignedRoles: string[]; effectivePermissions: SystemPermission[] }>('/users/active-role'),
+    switchActiveRole: async (activeRole: 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN') =>
+      fetchJson<{ activeRole: string; effectivePermissions: SystemPermission[] }>('/users/active-role', {
+        method: 'PATCH',
+        body: JSON.stringify({ activeRole }),
+      }),
     getMyProfile: async (): Promise<User> => {
       const data = await fetchJson<any>('/users/me');
       return normalizeUser(data);

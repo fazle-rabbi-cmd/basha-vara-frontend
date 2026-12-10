@@ -89,7 +89,9 @@ export interface User {
   hasPassword?: boolean;
   role: UserRole;
   roles?: string[];
+  activeRole?: UserRole;
   permissions?: SystemPermission[];
+  effectivePermissions?: SystemPermission[];
   status?: UserStatus;
   emailVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';
   phoneVisibility?: 'PLATFORM_ONLY' | 'MASKED' | 'FULL';

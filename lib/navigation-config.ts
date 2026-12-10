@@ -290,7 +290,7 @@ export function normalizeWorkspaceRole(role?: UserRole | string | null): Workspa
 }
 
 export function getAvailableWorkspaceRoles(
-  user?: Pick<User, 'role' | 'roles'> | null,
+  user?: Pick<User, 'role' | 'roles' | 'activeRole'> | null,
 ): WorkspaceRole[] {
   if (!user) return [];
   const collected = new Set<WorkspaceRole>();
@@ -305,10 +305,12 @@ export function getAvailableWorkspaceRoles(
 
 export function resolveActiveWorkspaceRole(
   pathname: string,
-  user?: Pick<User, 'role' | 'roles'> | null,
+  user?: Pick<User, 'role' | 'roles' | 'activeRole'> | null,
 ): WorkspaceRole | null {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const available = getAvailableWorkspaceRoles(user);
+  const persistedActive = normalizeWorkspaceRole(user?.activeRole);
+  if (persistedActive && available.includes(persistedActive)) return persistedActive;
   if (available.length === 0) return normalizeWorkspaceRole(user?.role);
 
   if (cleanPath.startsWith('/admin') && available.includes('admin')) return 'admin';
@@ -316,7 +318,7 @@ export function resolveActiveWorkspaceRole(
   if (cleanPath.startsWith('/landlord') && available.includes('landlord')) return 'landlord';
   if (cleanPath.startsWith('/tenant') && available.includes('tenant')) return 'tenant';
 
-  return normalizeWorkspaceRole(user?.role) ?? available[0];
+  return persistedActive ?? normalizeWorkspaceRole(user?.role) ?? available[0];
 }
 
 export function getNavSectionsForRole(role: UserRole | string | null): NavSection[] {
@@ -441,7 +443,7 @@ export function getSettingsTabsForRole(role: WorkspaceRole | null): Array<{ id: 
 
 export function getBreadcrumbsForPath(
   pathname: string,
-  user?: Pick<User, 'role' | 'roles'> | null,
+  user?: Pick<User, 'role' | 'roles' | 'activeRole'> | null,
   searchParamsString = '',
   navTranslations?: Record<string, string>,
 ): BreadcrumbItem[] {

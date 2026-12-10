@@ -4,12 +4,12 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from './auth-context';
 import { usePermissions } from './use-permissions';
-import { UserRole, Permission } from '@/types';
+import { UserRole, SystemPermission } from '@/types';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles?: UserRole[];
-  requiredPermissions?: Permission[];
+  requiredPermissions?: SystemPermission[];
   requireAllPermissions?: boolean;
   fallback?: React.ReactNode;
 }
@@ -36,17 +36,17 @@ export function ProtectedRoute({
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && user && allowedRoles) {
-      const userRoles: UserRole[] = (user.roles as UserRole[]) || (user.role ? [user.role] : []);
-      const hasAllowedRole = allowedRoles.some(role => userRoles.includes(role));
+      const activeRole = user.activeRole || user.role;
+      const hasAllowedRole = activeRole ? allowedRoles.includes(activeRole) : false;
 
       if (!hasAllowedRole) {
-        if (userRoles.includes('tenant')) {
+        if (activeRole === 'tenant') {
           router.push('/tenant/dashboard');
-        } else if (userRoles.includes('landlord')) {
+        } else if (activeRole === 'landlord') {
           router.push('/landlord/dashboard');
-        } else if (userRoles.includes('moderator')) {
+        } else if (activeRole === 'moderator') {
           router.push('/moderator/dashboard');
-        } else if (userRoles.includes('admin') || userRoles.includes('super_admin')) {
+        } else if (activeRole === 'admin' || activeRole === 'super_admin') {
           router.push('/admin/dashboard');
         } else {
           router.push('/');
@@ -65,8 +65,8 @@ export function ProtectedRoute({
     return null;
   }
 
-  const userRoles: UserRole[] = (user?.roles as UserRole[]) || (user?.role ? [user.role] : []);
-  const hasRole = !allowedRoles || allowedRoles.some(role => userRoles.includes(role));
+  const activeRole = user?.activeRole || user?.role;
+  const hasRole = !allowedRoles || (!!activeRole && allowedRoles.includes(activeRole));
   const hasPermission = !requiredPermissions ||
     (requireAllPermissions
       ? hasAllPermissions(requiredPermissions)

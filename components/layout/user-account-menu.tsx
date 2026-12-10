@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
   ChevronDown,
+  Check,
   Languages,
   LayoutDashboard,
   LogOut,
@@ -39,7 +40,7 @@ export function UserAccountMenu({
 }: UserAccountMenuProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, switchRole, isSwitchingRole } = useAuth();
   const { locale, toggleLocale } = useLocale();
   const { theme, toggleTheme } = useTheme();
   const t = useTranslations();
@@ -72,6 +73,17 @@ export function UserAccountMenu({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
+
+  const handleSwitchRole = async (role: 'tenant' | 'landlord' | 'moderator' | 'admin' | 'super_admin') => {
+    if (isSwitchingRole) return;
+    try {
+      await switchRole(role.toUpperCase() as 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN');
+      setIsOpen(false);
+      router.push(getDashboardRouteForRole(role));
+    } catch {
+      // Auth context preserves the previous role; the menu remains available for retry.
+    }
+  };
 
   const handleLogout = async () => {
     setIsOpen(false);
@@ -183,19 +195,20 @@ export function UserAccountMenu({
                   const target = getDashboardRouteForRole(roleOption);
                   const isSelected = roleOption === activeRole;
                   return (
-                    <Link
+                    <button
                       key={roleOption}
-                      href={target}
+                      type="button"
                       role="menuitem"
-                      onClick={() => setIsOpen(false)}
+                      disabled={isSwitchingRole}
+                      onClick={() => handleSwitchRole(roleOption)}
                       className={cn(
-                        'flex min-h-8 items-center justify-between rounded-lg px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted',
+                        'flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60',
                         isSelected ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
                       <span>{WORKSPACE_ROLE_LABELS[roleOption]}</span>
-                      {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-                    </Link>
+                      {isSelected ? <Check className="h-3.5 w-3.5" /> : null}
+                    </button>
                   );
                 })}
               </div>

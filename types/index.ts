@@ -193,7 +193,6 @@ export interface Property {
   allowedOccupation?: string;
   allowedMaritalStatus?: string;
   allowedFamilyType?: string;
-  maxFamilySize?: number;
   maxOccupancy?: number;
   minChildrenAge?: number;
   maxChildrenAge?: number;

@@ -315,7 +315,6 @@ export const common = {
     allowedOccupation: 'Allowed Occupation',
     allowedMaritalStatus: 'Allowed Marital Status',
     allowedFamilyType: 'Allowed Family Type',
-    maxFamilySize: 'Max Family Size',
     maxOccupancy: 'Max Occupancy',
     minChildrenAge: 'Min Children Age',
     maxChildrenAge: 'Max Children Age',

@@ -104,10 +104,10 @@ export default function LandlordDashboardPage() {
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-72" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
             {[1, 2, 3, 4].map((i) => (
               <Card key={i}>
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   <Skeleton variant="text" className="h-5 w-24 mb-2" />
                   <Skeleton variant="text" className="h-8 w-16" />
                 </CardContent>
@@ -135,17 +135,17 @@ export default function LandlordDashboardPage() {
           </div>
 
         {/* Stats Cards - Clickable */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <Link href="/landlord/properties" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.totalProperties}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{properties.length}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.totalProperties}</p>
+                    <p className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{properties.length}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Building2 className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -153,14 +153,14 @@ export default function LandlordDashboardPage() {
           </Link>
           <Link href="/landlord/properties" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.availableUnits}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{availableProperties}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.availableUnits}</p>
+                    <p className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{availableProperties}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <TrendingUp className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -168,14 +168,14 @@ export default function LandlordDashboardPage() {
           </Link>
           <Link href="/landlord/visits" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.visitRequests}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.visitRequests}</p>
+                    <p className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Calendar className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Calendar className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -183,14 +183,14 @@ export default function LandlordDashboardPage() {
           </Link>
           <Link href="/landlord/applications" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.applications}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.landlord.applications}</p>
+                    <p className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Users className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Users className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>

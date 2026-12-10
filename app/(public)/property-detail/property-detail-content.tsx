@@ -17,7 +17,6 @@ import {
   Edit,
   Trash2,
   FileText,
-  Calendar as CalendarIcon,
   User,
   Building2,
   Clock,
@@ -29,15 +28,14 @@ import {
   Baby,
   CheckCircle2,
   XCircle,
-  Ban,
   PawPrint,
   Cigarette,
   CigaretteOff,
   ShieldCheck,
   Layers,
-  Sparkles,
   Sun,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useProperties } from '@/features/properties/property-service';
 import { useAuth } from '@/features/auth/auth-context';
@@ -45,13 +43,12 @@ import { useFavourites } from '@/features/favourites/favourite-context';
 import { useToast } from '@/components/shared/toast';
 import { AmenityDisplay } from '@/components/shared/amenity-display';
 import { useState, useEffect, useCallback } from 'react';
-import { formatCurrency, formatDate } from '@/lib/utils';
-import { Property, Amenity } from '@/types';
+import { formatCurrency } from '@/lib/utils';
+import { Property } from '@/types';
 import dynamic from 'next/dynamic';
 import { PropertyStatusPill } from '@/components/shared/property-status-pill';
 import { VisitRequestDialog } from '@/components/features/visit-request-dialog';
 import { ApplicationDialog } from '@/components/features/application-dialog';
-import { PropertyLockBadge } from '@/components/shared/property-lock-badge';
 import {
   Dialog,
   DialogContent,
@@ -63,24 +60,26 @@ import {
 import { apiClient } from '@/lib/api-client';
 import { subscribeToApiMutations } from '@/lib/app-mutation-events';
 
-const PropertyMap = dynamic(() => import('@/components/shared/property-map').then(mod => ({ default: mod.PropertyMap })), {
-  ssr: false,
-  loading: () => <div className="h-full w-full bg-muted animate-pulse" />,
-});
+const PropertyMap = dynamic(
+  () => import('@/components/shared/property-map').then((mod) => ({ default: mod.PropertyMap })),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full bg-muted animate-pulse" />,
+  },
+);
 
-function formatFloor(floor?: number | null, total?: number | null): string {
+/* -------------------------------------------------------------------------- */
+/*  Helpers                                                                   */
+/* -------------------------------------------------------------------------- */
+
+// "3rd Floor", "Ground Floor". The total is shown as its own spec row, so we
+// don't repeat "(out of N)" here — that was the text getting cut off on mobile.
+function formatFloor(floor?: number | null): string {
   if (floor === null || floor === undefined) return '';
-  const suffix = (n: number) => {
-    if (n === 0) return 'Ground Floor';
-    const s = ['th', 'st', 'nd', 'rd'];
-    const v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]) + ' Floor';
-  };
-  const floorName = suffix(floor);
-  if (total) {
-    return `${floorName} (out of ${total})`;
-  }
-  return floorName;
+  if (floor === 0) return 'Ground Floor';
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = floor % 100;
+  return `${floor}${s[(v - 20) % 10] || s[v] || s[0]} Floor`;
 }
 
 function formatTime12h(timeStr?: string | null): string {
@@ -93,6 +92,110 @@ function formatTime12h(timeStr?: string | null): string {
   const m = minutesStr || '00';
   return `${h12}:${m} ${ampm}`;
 }
+
+// Short date ("Jan 2, 2027") so the stat card stays on one line on small phones.
+function formatShortDate(value?: string | Date | null): string {
+  if (!value) return 'Now';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return 'Now';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Small presentational pieces                                               */
+/* -------------------------------------------------------------------------- */
+
+/** Top key stat (bedrooms, bathrooms, size, availability). */
+function StatCard({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: LucideIcon;
+  value: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <div className="flex min-h-[104px] flex-col items-center justify-center rounded-xl border border-border bg-muted/50 px-2 py-3 text-center sm:min-h-[116px] sm:p-4">
+      <Icon className="mb-1.5 h-5 w-5 text-primary sm:h-6 sm:w-6" />
+      <div className="text-lg font-bold leading-tight text-foreground sm:text-2xl">{value}</div>
+      <div className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{label}</div>
+    </div>
+  );
+}
+
+/**
+ * Building / unit spec row.
+ * Mobile  -> full-width row: icon + label on the left, value on the right (never truncated).
+ * Desktop -> compact tile: icon, label above value.
+ */
+function SpecItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3 py-3 sm:py-0">
+      <div className="shrink-0 rounded-lg border bg-background p-2">
+        <Icon className="h-4 w-4 text-primary" />
+      </div>
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:flex-col sm:items-start sm:justify-center sm:gap-0">
+        <span className="text-sm text-muted-foreground sm:text-xs">{label}</span>
+        <span className="break-words text-right text-sm font-semibold capitalize text-foreground sm:text-left">
+          {value}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Section heading with icon — keeps every section title the same size. */
+function SectionTitle({ icon: Icon, children }: { icon?: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      {Icon && <Icon className="h-5 w-5 text-primary" />}
+      <h3 className="text-base font-semibold text-foreground sm:text-lg">{children}</h3>
+    </div>
+  );
+}
+
+/** Tenant criteria tile. */
+function CriteriaTile({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5 rounded-xl border bg-card/60 p-3.5">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">{children}</div>
+    </div>
+  );
+}
+
+/** Child age-group chip. */
+function AgeChip({ label, allowed }: { label: string; allowed: boolean }) {
+  return (
+    <div
+      className={`flex items-center justify-between gap-2 rounded-lg border p-2.5 text-xs sm:text-sm ${
+        allowed
+          ? 'border-border bg-muted/40 text-foreground'
+          : 'border-dashed bg-muted/20 text-muted-foreground line-through'
+      }`}
+    >
+      <span className="min-w-0 break-words">{label}</span>
+      {allowed ? (
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+      ) : (
+        <XCircle className="h-4 w-4 shrink-0 text-destructive" />
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Main component                                                            */
+/* -------------------------------------------------------------------------- */
 
 export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   const { fetchProperty } = useProperties();
@@ -113,6 +216,10 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   const [isLoadingLandlord, setIsLoadingLandlord] = useState(false);
   const [pendingVisitRequest, setPendingVisitRequest] = useState(false);
   const [pendingApplication, setPendingApplication] = useState(false);
+
+  const isOwnProperty = Boolean(property?.landlordId && user?.id && property.landlordId === user.id);
+  const isTenant = Boolean(user?.role?.includes('tenant'));
+  const isLandlord = Boolean(user?.role?.includes('landlord'));
 
   // Validate UUID format
   const isValidUUID = (id: string) => {
@@ -147,38 +254,29 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
   const fetchVerifiedVisit = async (retryCount = 0) => {
     try {
-      console.log('Fetching visits for property:', propertyId, 'Retry:', retryCount);
-      console.log('Current user ID:', user?.id);
       const visitsRes = await apiClient.visits.getMyVisits({ limit: 100 });
       const visits = Array.isArray(visitsRes) ? visitsRes : visitsRes.data;
-      console.log('All visits:', visits);
-      console.log('Number of visits:', visits.length);
 
       const verifiedVisit = visits.find(
-        (v) => v.propertyId === propertyId && (v.status?.toLowerCase() === 'completed' || !!v.visitVerifiedAt)
+        (v) => v.propertyId === propertyId && (v.status?.toLowerCase() === 'completed' || !!v.visitVerifiedAt),
       );
       setVerifiedVisitId(verifiedVisit?.id || null);
 
       // Check for pending visit request (API client normalizes status)
       const activeStatuses = ['pending', 'accepted', 'reschedule_proposed'];
       const pendingVisit = visits.find(
-        (v) => v.propertyId === propertyId && activeStatuses.includes(v.status?.toLowerCase())
+        (v) => v.propertyId === propertyId && activeStatuses.includes(v.status?.toLowerCase()),
       );
-      console.log('Pending visit for this property:', pendingVisit);
-      console.log('Pending visit found:', !!pendingVisit);
 
       // If no pending visit found and we haven't retried yet, retry after a short delay
       if (!pendingVisit && retryCount < 2) {
-        console.log('No pending visit found, retrying in 500ms...');
         setTimeout(() => fetchVerifiedVisit(retryCount + 1), 500);
         return;
       }
 
       setPendingVisitRequest(!!pendingVisit);
-      console.log('Set pendingVisitRequest to:', !!pendingVisit);
     } catch (error) {
       console.error('Failed to fetch verified visit', error);
-      console.error('Error details:', error);
     }
   };
 
@@ -187,7 +285,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
       const appsRes = await apiClient.applications.getMyApplications({ limit: 100 });
       const applications = Array.isArray(appsRes) ? appsRes : appsRes.data;
       const pendingApp = applications.find(
-        (a) => a.propertyId === propertyId && a.status !== 'withdrawn' && a.status !== 'rejected'
+        (a) => a.propertyId === propertyId && a.status !== 'withdrawn' && a.status !== 'rejected',
       );
       setPendingApplication(!!pendingApp);
     } catch (error) {
@@ -201,11 +299,16 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
       fetchVerifiedVisit();
       fetchApplicationStatus();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadProperty, isAuthenticated, user?.id, user?.role]);
 
-  useEffect(() => subscribeToApiMutations(({ endpoint }) => {
-    if (endpoint.includes('/properties')) void loadProperty();
-  }), [loadProperty]);
+  useEffect(
+    () =>
+      subscribeToApiMutations(({ endpoint }) => {
+        if (endpoint.includes('/properties')) void loadProperty();
+      }),
+    [loadProperty],
+  );
 
   const handleToggleFavourite = async () => {
     if (!isAuthenticated) {
@@ -225,10 +328,14 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   };
 
   const handleImageError = (index: number) => {
-    setImageErrors(prev => new Set([...prev, index]));
+    setImageErrors((prev) => new Set([...prev, index]));
   };
 
   const handleRequestVisit = () => {
+    if (isOwnProperty) {
+      showToast('warning', 'You cannot request a visit to your own property');
+      return;
+    }
     if (!isAuthenticated) {
       showToast('warning', 'Please sign in to request a visit');
       return;
@@ -237,6 +344,10 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
   };
 
   const handleApply = () => {
+    if (isOwnProperty) {
+      showToast('warning', 'You cannot apply for your own property');
+      return;
+    }
     if (!isAuthenticated) {
       showToast('warning', 'Please sign in to apply');
       return;
@@ -272,116 +383,138 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
       await navigator.clipboard.writeText(url);
       showToast('success', 'Link copied to clipboard');
     } catch {
-      // User share sheet cancel korle kichu korar nai
+      // User cancelled the share sheet — nothing to do
     }
   };
 
+  /* ------------------------------ Loading state ----------------------------- */
+
   if (isLoading) {
     return (
-        <div className="w-full max-w-full overflow-x-hidden">
-          <div className="container mx-auto px-4 py-6 sm:py-8">
-            <div className="mb-6">
-              <Skeleton variant="text" className="h-5 w-1/2 sm:w-1/4" />
+      <div className="w-full max-w-full overflow-x-hidden">
+        <div className="container mx-auto px-4 py-6 sm:py-8">
+          <div className="mb-6">
+            <Skeleton variant="text" className="h-5 w-1/2 sm:w-1/4" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+            <div className="min-w-0 space-y-6 lg:col-span-2">
+              <Card>
+                <CardContent className="p-0">
+                  <Skeleton variant="rectangular" className="h-64 w-full sm:h-96" />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="space-y-6 p-4 sm:p-6">
+                  <Skeleton variant="text" className="h-8 w-3/4" />
+                  <Skeleton variant="text" className="h-4 w-1/2" />
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4 sm:gap-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="rounded-lg bg-muted p-4 text-center">
+                        <Skeleton variant="circular" className="mx-auto mb-2 h-6 w-6" />
+                        <Skeleton variant="text" className="mx-auto h-6 w-8" />
+                        <Skeleton variant="text" className="mx-auto h-4 w-16" />
+                      </div>
+                    ))}
+                  </div>
+                  <Skeleton variant="text" className="h-5 w-1/4" />
+                  <Skeleton variant="text" className="h-4 w-full" />
+                  <Skeleton variant="text" className="h-4 w-full" />
+                  <Skeleton variant="text" className="h-4 w-3/4" />
+                </CardContent>
+              </Card>
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-              <div className="lg:col-span-2 space-y-6 min-w-0">
-                <Card>
-                  <CardContent className="p-0">
-                    <Skeleton variant="rectangular" className="w-full h-64 sm:h-96" />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 sm:p-6 space-y-6">
-                    <Skeleton variant="text" className="h-8 w-3/4" />
-                    <Skeleton variant="text" className="h-4 w-1/2" />
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="text-center p-4 bg-muted rounded-lg">
-                          <Skeleton variant="circular" className="h-6 w-6 mx-auto mb-2" />
-                          <Skeleton variant="text" className="h-6 w-8 mx-auto" />
-                          <Skeleton variant="text" className="h-4 w-16 mx-auto" />
-                        </div>
-                      ))}
-                    </div>
-                    <Skeleton variant="text" className="h-5 w-1/4" />
-                    <Skeleton variant="text" className="h-4 w-full" />
-                    <Skeleton variant="text" className="h-4 w-full" />
-                    <Skeleton variant="text" className="h-4 w-3/4" />
-                  </CardContent>
-                </Card>
-              </div>
-              <div className="space-y-6">
-                <Card>
-                  <CardContent className="p-6 space-y-4">
-                    <Skeleton variant="text" className="h-8 w-1/2" />
-                    <Skeleton variant="text" className="h-4 w-1/4" />
-                    <Skeleton variant="rectangular" className="h-10 w-full" />
-                    <Skeleton variant="rectangular" className="h-10 w-full" />
-                  </CardContent>
-                </Card>
-              </div>
+            <div className="space-y-6">
+              <Card>
+                <CardContent className="space-y-4 p-6">
+                  <Skeleton variant="text" className="h-8 w-1/2" />
+                  <Skeleton variant="text" className="h-4 w-1/4" />
+                  <Skeleton variant="rectangular" className="h-10 w-full" />
+                  <Skeleton variant="rectangular" className="h-10 w-full" />
+                </CardContent>
+              </Card>
             </div>
           </div>
         </div>
+      </div>
     );
   }
+
+  /* ------------------------------ Not found state --------------------------- */
 
   if (!property) {
     return (
-        <div className="container mx-auto px-4 py-8">
-          <div className="text-center py-12">
-            <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">Property Not Found</h2>
-            <p className="text-muted-foreground mb-4">The property you&apos;re looking for doesn&apos;t exist or has been removed.</p>
-            <Button asChild>
-              <Link href="/properties">Browse Properties</Link>
-            </Button>
-          </div>
+      <div className="container mx-auto px-4 py-8">
+        <div className="py-12 text-center">
+          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+          <h2 className="mb-2 text-xl font-semibold text-foreground">Property Not Found</h2>
+          <p className="mb-4 text-muted-foreground">
+            The property you&apos;re looking for doesn&apos;t exist or has been removed.
+          </p>
+          <Button asChild>
+            <Link href="/properties">Browse Properties</Link>
+          </Button>
         </div>
+      </div>
     );
   }
 
+  /* ------------------------------ Derived values ---------------------------- */
+
   const primaryPhoto = property.photos.find((p) => p.isPrimary) || property.photos[0];
-  const locationLabel = Array.from(new Set(
-    [property.address, property.area, property.district, property.city].filter(Boolean),
-  )).join(', ');
+  const locationLabel = Array.from(
+    new Set([property.address, property.area, property.district, property.city].filter(Boolean)),
+  ).join(', ');
   const hasCoords = property.lat !== undefined && property.lng !== undefined;
   const directionsUrl = hasCoords
     ? `https://www.google.com/maps/dir/?api=1&destination=${property.lat},${property.lng}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${property.address}, ${property.area}`)}`;
 
-  const activeLandlord = landlordProfile || (property.landlord ? {
-    fullName: property.landlord.fullName || 'Landlord',
-    avatarUrl: property.landlord.avatarUrl,
-    memberSince: property.createdAt ? new Date(property.createdAt).getFullYear().toString() : '2026',
-    landlordInfo: null,
-  } : null);
+  const activeLandlord =
+    landlordProfile ||
+    (property.landlord
+      ? {
+          fullName: property.landlord.fullName || 'Landlord',
+          avatarUrl: property.landlord.avatarUrl,
+          memberSince: property.createdAt ? new Date(property.createdAt).getFullYear().toString() : '2026',
+          landlordInfo: null,
+        }
+      : null);
+
+  const showTenantActions = isTenant && !isOwnProperty && property.status === 'available';
+  const hasChildAges = property.minChildrenAge !== undefined || property.maxChildrenAge !== undefined;
 
   return (
     <>
       <div className="w-full max-w-full overflow-x-hidden">
-        {/* Mobile e bottom bar er jonno extra padding (pb-28), desktop e normal */}
-        <div className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
-          {/* Breadcrumb: lomba title truncate hobe, layout bhangbe na */}
-          <nav aria-label="Breadcrumb" className="mb-4 sm:mb-6 flex items-center text-sm text-muted-foreground min-w-0">
-            <Link href="/" className="shrink-0 hover:text-primary">Home</Link>
+        {/* Extra bottom padding on mobile so the sticky CTA bar never covers content */}
+        <div className="container mx-auto px-4 py-5 pb-28 sm:py-8 lg:pb-8">
+          {/* Breadcrumb: long titles truncate instead of breaking the layout */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-4 flex min-w-0 items-center text-sm text-muted-foreground sm:mb-6"
+          >
+            <Link href="/" className="shrink-0 hover:text-primary">
+              Home
+            </Link>
             <span className="mx-2 shrink-0">/</span>
-            <Link href="/properties" className="shrink-0 hover:text-primary">Properties</Link>
+            <Link href="/properties" className="shrink-0 hover:text-primary">
+              Properties
+            </Link>
             <span className="mx-2 shrink-0">/</span>
-            <span className="text-foreground truncate min-w-0">{property.title}</span>
+            <span className="min-w-0 truncate text-foreground">{property.title}</span>
           </nav>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-            {/* Main Content */}
-            <div className="lg:col-span-2 space-y-6 min-w-0">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+            {/* ============================ Main content ============================ */}
+            <div className="min-w-0 space-y-6 lg:col-span-2">
               {/* Photo Gallery */}
               <Card className="overflow-hidden">
                 <CardContent className="p-0">
                   <div className="relative">
                     {property.photos.length === 0 || imageErrors.has(selectedPhoto) ? (
-                      <div className="w-full h-64 sm:h-96 bg-muted flex items-center justify-center">
+                      <div className="flex h-64 w-full items-center justify-center bg-muted sm:h-96">
                         <div className="text-center text-muted-foreground">
-                          <AlertCircle className="h-12 w-12 mx-auto mb-2" />
+                          <AlertCircle className="mx-auto mb-2 h-12 w-12" />
                           <p>Image not available</p>
                         </div>
                       </div>
@@ -389,11 +522,11 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                       <img
                         src={property.photos[selectedPhoto]?.url || primaryPhoto?.url}
                         alt={property.title}
-                        className="w-full h-64 sm:h-96 object-cover"
+                        className="h-64 w-full object-cover sm:h-96"
                         onError={() => handleImageError(selectedPhoto)}
                       />
                     )}
-                    {/* Photo counter: user bujhe koyta photo ache, kon ta dekhche */}
+                    {/* Photo counter */}
                     {property.photos.length > 1 && !imageErrors.has(selectedPhoto) && (
                       <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
                         {selectedPhoto + 1} / {property.photos.length}
@@ -409,19 +542,21 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                           onClick={() => setSelectedPhoto(index)}
                           aria-label={`Show photo ${index + 1}`}
                           aria-current={selectedPhoto === index}
-                          className={`relative h-16 w-24 sm:h-20 sm:w-28 shrink-0 rounded-md overflow-hidden border-2 transition-all ${
-                            selectedPhoto === index ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100'
+                          className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 transition-all sm:h-20 sm:w-28 ${
+                            selectedPhoto === index
+                              ? 'border-primary'
+                              : 'border-transparent opacity-70 hover:opacity-100'
                           }`}
                         >
                           {!imageErrors.has(index) ? (
                             <img
                               src={photo.url}
                               alt={photo.caption}
-                              className="w-full h-full object-cover"
+                              className="h-full w-full object-cover"
                               onError={() => handleImageError(index)}
                             />
                           ) : (
-                            <div className="w-full h-full bg-muted flex items-center justify-center">
+                            <div className="flex h-full w-full items-center justify-center bg-muted">
                               <AlertCircle className="h-6 w-6 text-muted-foreground" />
                             </div>
                           )}
@@ -434,372 +569,272 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
               {/* Property Details */}
               <Card>
-                <CardHeader className="space-y-2">
+                <CardHeader className="space-y-2 px-4 pb-3 pt-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
-                    <CardTitle className="text-xl sm:text-2xl break-words flex-1 min-w-0">{property.title}</CardTitle>
-                    <PropertyStatusPill status={property.status} className="mt-1" />
+                    <CardTitle className="min-w-0 flex-1 break-words text-xl sm:text-2xl">
+                      {property.title}
+                    </CardTitle>
+                    <PropertyStatusPill status={property.status} className="mt-1 shrink-0" />
                   </div>
-                  <div className="flex items-start text-muted-foreground">
-                    <MapPin className="h-4 w-4 mr-1 mt-1 shrink-0" />
-                    <span className="break-words min-w-0">{locationLabel}</span>
+                  <div className="flex items-start text-sm text-muted-foreground sm:text-base">
+                    <MapPin className="mr-1.5 mt-0.5 h-4 w-4 shrink-0 sm:mt-1" />
+                    <span className="min-w-0 break-words">{locationLabel}</span>
                   </div>
-                  {/* Mobile e price sobar age dekhay (desktop e sidebar e ache) */}
-                  <div className="lg:hidden pt-1 text-2xl font-bold text-primary">
+                  {/* Price shows first on mobile (desktop has it in the sidebar) */}
+                  <div className="pt-1 text-2xl font-bold text-primary lg:hidden">
                     {formatCurrency(property.rent)}
                     <span className="ml-1 text-sm font-normal text-muted-foreground">/ month</span>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Primary Key Stats */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-                    <div className="text-center p-3 sm:p-4 bg-muted/50 border border-border rounded-xl">
-                      <Bed className="h-6 w-6 mx-auto mb-2 text-primary" />
-                      <div className="text-xl sm:text-2xl font-bold text-foreground">{property.bedrooms}</div>
-                      <div className="text-sm text-muted-foreground">Bedrooms</div>
-                    </div>
-                    <div className="text-center p-3 sm:p-4 bg-muted/50 border border-border rounded-xl">
-                      <Bath className="h-6 w-6 mx-auto mb-2 text-primary" />
-                      <div className="text-xl sm:text-2xl font-bold text-foreground">{property.bathrooms}</div>
-                      <div className="text-sm text-muted-foreground">Bathrooms</div>
-                    </div>
-                    <div className="text-center p-3 sm:p-4 bg-muted/50 border border-border rounded-xl">
-                      <Maximize className="h-6 w-6 mx-auto mb-2 text-primary" />
-                      <div className="text-xl sm:text-2xl font-bold text-foreground">{property.size ?? 'N/A'}</div>
-                      <div className="text-sm text-muted-foreground">Sq Ft</div>
-                    </div>
-                    <div className="text-center p-3 sm:p-4 bg-muted/50 border border-border rounded-xl">
-                      <Calendar className="h-6 w-6 mx-auto mb-2 text-primary" />
-                      <div className="text-sm sm:text-base font-bold text-foreground leading-tight py-1">
-                        {formatDate(property.availableFrom)}
-                      </div>
-                      <div className="text-sm text-muted-foreground">Available from</div>
-                    </div>
+
+                <CardContent className="space-y-7 px-4 pb-5 pt-0 sm:p-6 sm:pt-0">
+                  {/* Primary key stats */}
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                    <StatCard icon={Bed} value={property.bedrooms} label="Bedrooms" />
+                    <StatCard icon={Bath} value={property.bathrooms} label="Bathrooms" />
+                    <StatCard icon={Maximize} value={property.size ?? 'N/A'} label="Sq Ft" />
+                    <StatCard
+                      icon={Calendar}
+                      value={<span className="whitespace-nowrap">{formatShortDate(property.availableFrom)}</span>}
+                      label="Available from"
+                    />
                   </div>
 
-                  {/* Building & Unit Specifications Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 p-2.5 sm:p-3.5 bg-muted/30 border border-border/80 rounded-xl text-xs sm:text-sm">
-                    {property.floor !== undefined && property.floor !== null && (
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
-                          <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Floor Level</div>
-                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
-                            {formatFloor(property.floor, property.totalFloors)}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
-                        <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Property Type</div>
-                        <div className="font-semibold text-foreground text-xs sm:text-sm capitalize truncate">
-                          {property.propertyType || 'Apartment'}
-                        </div>
-                      </div>
-                    </div>
-
-                    {property.balconyCount !== undefined && property.balconyCount !== null && (
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
-                          <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Balconies</div>
-                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
-                            {property.balconyCount} {property.balconyCount === 1 ? 'balcony' : 'balconies'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {property.totalFloors !== undefined && property.totalFloors !== null && (
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
-                          <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Total Floors</div>
-                          <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
-                            {property.totalFloors} floors
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 col-span-2 sm:col-span-1">
-                      <div className="p-1.5 sm:p-2 rounded-lg bg-background border shrink-0">
-                        <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">Security Deposit</div>
-                        <div className="font-semibold text-foreground text-xs sm:text-sm truncate">
-                          {property.deposit ? formatCurrency(property.deposit) : 'Negotiable / None'}
-                        </div>
-                      </div>
+                  {/* Building & unit specs */}
+                  <div className="space-y-3">
+                    <SectionTitle>Building & Unit</SectionTitle>
+                    <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-muted/30 px-3.5 sm:grid sm:grid-cols-3 sm:gap-4 sm:divide-y-0 sm:p-4">
+                      {property.floor !== undefined && property.floor !== null && (
+                        <SpecItem icon={Layers} label="Floor Level" value={formatFloor(property.floor)} />
+                      )}
+                      <SpecItem icon={Home} label="Property Type" value={property.propertyType || 'Apartment'} />
+                      {property.balconyCount !== undefined && property.balconyCount !== null && (
+                        <SpecItem
+                          icon={Sun}
+                          label="Balconies"
+                          value={`${property.balconyCount} ${property.balconyCount === 1 ? 'balcony' : 'balconies'}`}
+                        />
+                      )}
+                      {property.totalFloors !== undefined && property.totalFloors !== null && (
+                        <SpecItem icon={Building2} label="Total Floors" value={`${property.totalFloors} floors`} />
+                      )}
+                      <SpecItem
+                        icon={ShieldCheck}
+                        label="Security Deposit"
+                        value={property.deposit ? formatCurrency(property.deposit) : 'Negotiable / None'}
+                      />
                     </div>
                   </div>
 
                   {/* Description */}
-                  <div>
-                    <h3 className="font-semibold text-foreground mb-2">Description</h3>
-                    <p className="text-muted-foreground leading-relaxed break-words">{property.description}</p>
+                  <div className="space-y-2">
+                    <SectionTitle>Description</SectionTitle>
+                    <p className="break-words text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+                      {property.description}
+                    </p>
                   </div>
 
                   {/* Tenant Eligibility & Preferences */}
-                  <div className="space-y-3 pt-2 border-t">
-                    <div className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-primary" />
-                      <h3 className="font-semibold text-foreground text-base sm:text-lg">Tenant Eligibility & Criteria</h3>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {/* Family / Tenant Type */}
-                      <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                        <div className="text-xs text-muted-foreground">Tenant Category</div>
-                        <div className="font-semibold text-foreground text-sm flex items-center gap-1.5">
-                          {property.allowedFamilyType === 'FAMILY' && (
-                            <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Family Only</Badge>
-                          )}
-                          {property.allowedFamilyType === 'BACHELOR' && (
-                            <Badge className="bg-purple-600 hover:bg-purple-700 text-white font-medium">Bachelors Welcome</Badge>
-                          )}
-                          {property.allowedFamilyType === 'SUBLET' && (
-                            <Badge className="bg-sky-600 hover:bg-sky-700 text-white font-medium">Sublet Only</Badge>
-                          )}
-                          {(!property.allowedFamilyType || property.allowedFamilyType === 'ANY') && (
-                            <Badge variant="outline" className="font-medium text-foreground">Open to All (Family / Bachelor)</Badge>
-                          )}
-                        </div>
-                      </div>
+                  <div className="space-y-3 border-t pt-6">
+                    <SectionTitle icon={Users}>Tenant Eligibility & Criteria</SectionTitle>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <CriteriaTile label="Tenant Category">
+                        {property.allowedFamilyType === 'FAMILY' && (
+                          <Badge className="bg-emerald-600 font-medium text-white hover:bg-emerald-700">
+                            Family Only
+                          </Badge>
+                        )}
+                        {property.allowedFamilyType === 'BACHELOR' && (
+                          <Badge className="bg-purple-600 font-medium text-white hover:bg-purple-700">
+                            Bachelors Welcome
+                          </Badge>
+                        )}
+                        {property.allowedFamilyType === 'SUBLET' && (
+                          <Badge className="bg-sky-600 font-medium text-white hover:bg-sky-700">Sublet Only</Badge>
+                        )}
+                        {(!property.allowedFamilyType || property.allowedFamilyType === 'ANY') && (
+                          <Badge variant="outline" className="whitespace-normal font-medium text-foreground">
+                            Open to All (Family / Bachelor)
+                          </Badge>
+                        )}
+                      </CriteriaTile>
 
-                      {/* Occupation */}
-                      <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                        <div className="text-xs text-muted-foreground">Allowed Occupation</div>
-                        <div className="font-semibold text-foreground text-sm flex items-center gap-1.5">
-                          <Briefcase className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <span className="truncate">
-                            {property.allowedOccupation === 'WORKING' && 'Job Holders / Professionals Only'}
-                            {property.allowedOccupation === 'STUDENT' && 'Students Only'}
-                            {property.allowedOccupation === 'BOTH' && 'Students or Professionals'}
-                            {(!property.allowedOccupation || property.allowedOccupation === 'ANY') && 'Any Occupation'}
-                          </span>
-                        </div>
-                      </div>
+                      <CriteriaTile label="Allowed Occupation">
+                        <Briefcase className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 break-words">
+                          {property.allowedOccupation === 'WORKING' && 'Job Holders / Professionals Only'}
+                          {property.allowedOccupation === 'STUDENT' && 'Students Only'}
+                          {property.allowedOccupation === 'BOTH' && 'Students or Professionals'}
+                          {(!property.allowedOccupation || property.allowedOccupation === 'ANY') &&
+                            'Any Occupation'}
+                        </span>
+                      </CriteriaTile>
 
-                      {/* Marital Status */}
-                      <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                        <div className="text-xs text-muted-foreground">Marital Status</div>
-                        <div className="font-semibold text-foreground text-sm flex items-center gap-1.5">
-                          <HeartHandshake className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <span className="truncate">
-                            {property.allowedMaritalStatus === 'MARRIED' && 'Married Couples Only'}
-                            {property.allowedMaritalStatus === 'SINGLE' && 'Single Tenants Only'}
-                            {property.allowedMaritalStatus === 'DIVORCED' && 'Divorced'}
-                            {(!property.allowedMaritalStatus || property.allowedMaritalStatus === 'ANY') && 'Any Marital Status'}
-                          </span>
-                        </div>
-                      </div>
+                      <CriteriaTile label="Marital Status">
+                        <HeartHandshake className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 break-words">
+                          {property.allowedMaritalStatus === 'MARRIED' && 'Married Couples Only'}
+                          {property.allowedMaritalStatus === 'SINGLE' && 'Single Tenants Only'}
+                          {property.allowedMaritalStatus === 'DIVORCED' && 'Divorced'}
+                          {(!property.allowedMaritalStatus || property.allowedMaritalStatus === 'ANY') &&
+                            'Any Marital Status'}
+                        </span>
+                      </CriteriaTile>
 
-                      {/* Preferred Gender */}
                       {property.preferredGender && property.preferredGender !== 'ANY' && (
-                        <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                          <div className="text-xs text-muted-foreground">Preferred Gender</div>
-                          <div className="font-semibold text-foreground text-sm">
-                            {property.preferredGender === 'MALE' ? 'Male Tenants Only' : property.preferredGender === 'FEMALE' ? 'Female Tenants Only' : 'Any Gender'}
-                          </div>
-                        </div>
+                        <CriteriaTile label="Preferred Gender">
+                          {property.preferredGender === 'MALE'
+                            ? 'Male Tenants Only'
+                            : property.preferredGender === 'FEMALE'
+                              ? 'Female Tenants Only'
+                              : 'Any Gender'}
+                        </CriteriaTile>
                       )}
 
-                      {/* Max Occupancy */}
                       {property.maxOccupancy ? (
-                        <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                          <div className="text-xs text-muted-foreground">Maximum Total Occupancy</div>
-                          <div className="font-semibold text-foreground text-sm">
-                            Up to {property.maxOccupancy} persons
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {/* Max Family Size */}
-                      {property.maxFamilySize ? (
-                        <div className="p-3 rounded-xl border bg-card/60 space-y-1">
-                          <div className="text-xs text-muted-foreground">Max Family Members</div>
-                          <div className="font-semibold text-foreground text-sm">
-                            Up to {property.maxFamilySize} members
-                          </div>
-                        </div>
+                        <CriteriaTile label="Maximum Total Occupancy">
+                          Up to {property.maxOccupancy} persons
+                        </CriteriaTile>
                       ) : null}
                     </div>
                   </div>
 
                   {/* House Rules & Timing Guidelines */}
-                  <div className="space-y-3 pt-2 border-t">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-5 w-5 text-primary" />
-                      <h3 className="font-semibold text-foreground text-base sm:text-lg">House Rules & Timings</h3>
-                    </div>
+                  <div className="space-y-3 border-t pt-6">
+                    <SectionTitle icon={Clock}>House Rules & Timings</SectionTitle>
 
-                    {/* Strict Return Time / Curfew */}
+                    {/* Strict return time / curfew */}
                     {property.strictReturnTime ? (
-                      <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/20 flex items-start gap-3">
-                        <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
+                      <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 dark:bg-amber-950/20">
+                        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                             {property.minReturnTime
-                              ? `Gate Closes at ${formatTime12h(property.minReturnTime)} (Strict Return Enforced)`
+                              ? `Gate closes at ${formatTime12h(property.minReturnTime)} (strict return enforced)`
                               : 'Strict return time is enforced'}
                           </div>
                           {property.minReturnTime && (
-                            <div className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5">
-                              Building main gate is locked at this time. Tenants must return within this schedule.
+                            <div className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-300/80">
+                              The main gate is locked at this time. Tenants must return before then.
                             </div>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="p-3 rounded-xl border bg-card/60 flex items-center gap-2.5 text-sm text-muted-foreground">
-                        <Clock className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>No strict gate-closing curfew / 24/7 entry permitted</span>
+                      <div className="flex items-center gap-2.5 rounded-xl border bg-card/60 p-3.5 text-sm text-muted-foreground">
+                        <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <span>No gate-closing curfew. 24/7 entry allowed.</span>
                       </div>
                     )}
 
-                    {/* Quiet Hours */}
+                    {/* Quiet hours */}
                     {property.quietHoursStart && property.quietHoursEnd && (
-                      <div className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 dark:bg-indigo-950/20 flex items-start gap-3">
-                        <Moon className="h-5 w-5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="font-semibold text-indigo-950 dark:text-indigo-200 text-sm">
-                            Quiet Hours: {formatTime12h(property.quietHoursStart)} – {formatTime12h(property.quietHoursEnd)}
+                      <div className="flex items-start gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3.5 dark:bg-indigo-950/20">
+                        <Moon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-indigo-950 dark:text-indigo-200">
+                            Quiet hours: {formatTime12h(property.quietHoursStart)} –{' '}
+                            {formatTime12h(property.quietHoursEnd)}
                           </div>
-                          <div className="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">
-                            Please maintain low noise levels and respect neighbors during these hours.
+                          <div className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                            Please keep noise low and respect your neighbours during these hours.
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Pet & Smoking Policies */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className={`p-3 rounded-xl border flex items-center justify-between ${
-                        property.allowPets ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border bg-card/60'
-                      }`}>
+                    {/* Pet & smoking policies */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div
+                        className={`flex items-center justify-between gap-2 rounded-xl border p-3.5 ${
+                          property.allowPets ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border bg-card/60'
+                        }`}
+                      >
                         <div className="flex items-center gap-2.5">
-                          <PawPrint className={`h-4 w-4 ${property.allowPets ? 'text-emerald-600' : 'text-muted-foreground'}`} />
-                          <span className="text-sm font-medium text-foreground">Pet Policy</span>
+                          <PawPrint
+                            className={`h-4 w-4 shrink-0 ${property.allowPets ? 'text-emerald-600' : 'text-muted-foreground'}`}
+                          />
+                          <span className="text-sm font-medium text-foreground">Pet policy</span>
                         </div>
-                        <Badge variant={property.allowPets ? 'default' : 'secondary'} className={property.allowPets ? 'bg-emerald-600 text-white' : ''}>
-                          {property.allowPets ? 'Pets Allowed' : 'No Pets'}
+                        <Badge
+                          variant={property.allowPets ? 'default' : 'secondary'}
+                          className={property.allowPets ? 'bg-emerald-600 text-white' : ''}
+                        >
+                          {property.allowPets ? 'Pets allowed' : 'No pets'}
                         </Badge>
                       </div>
 
-                      <div className={`p-3 rounded-xl border flex items-center justify-between ${
-                        property.allowSmoking ? 'border-amber-500/30 bg-amber-500/5' : 'border-rose-500/30 bg-rose-500/5'
-                      }`}>
+                      <div
+                        className={`flex items-center justify-between gap-2 rounded-xl border p-3.5 ${
+                          property.allowSmoking
+                            ? 'border-amber-500/30 bg-amber-500/5'
+                            : 'border-rose-500/30 bg-rose-500/5'
+                        }`}
+                      >
                         <div className="flex items-center gap-2.5">
                           {property.allowSmoking ? (
-                            <Cigarette className="h-4 w-4 text-amber-600" />
+                            <Cigarette className="h-4 w-4 shrink-0 text-amber-600" />
                           ) : (
-                            <CigaretteOff className="h-4 w-4 text-rose-600" />
+                            <CigaretteOff className="h-4 w-4 shrink-0 text-rose-600" />
                           )}
-                          <span className="text-sm font-medium text-foreground">Smoking Policy</span>
+                          <span className="text-sm font-medium text-foreground">Smoking policy</span>
                         </div>
-                        <Badge variant={property.allowSmoking ? 'secondary' : 'error'} className={!property.allowSmoking ? 'bg-rose-600 text-white' : ''}>
-                          {property.allowSmoking ? 'Smoking Permitted' : 'No Smoking Indoors'}
+                        <Badge
+                          variant={property.allowSmoking ? 'secondary' : 'error'}
+                          className={!property.allowSmoking ? 'bg-rose-600 text-white' : ''}
+                        >
+                          {property.allowSmoking ? 'Smoking permitted' : 'No smoking indoors'}
                         </Badge>
                       </div>
                     </div>
 
-                    {/* Children & Age Guidelines */}
-                    <div className="p-3.5 rounded-xl border bg-card/60 space-y-2.5">
-                      <div className="flex items-center justify-between">
+                    {/* Children & age guidelines */}
+                    <div className="space-y-3 rounded-xl border bg-card/60 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <div className="flex items-center gap-2">
-                          <Baby className="h-4 w-4 text-primary" />
-                          <span className="text-sm font-medium text-foreground">Children & Family Age Guidelines</span>
+                          <Baby className="h-4 w-4 shrink-0 text-primary" />
+                          <span className="text-sm font-medium text-foreground">Children & family age guidelines</span>
                         </div>
-                        {(property.minChildrenAge !== undefined || property.maxChildrenAge !== undefined) && (
+                        {hasChildAges && (
                           <span className="text-xs text-muted-foreground">
-                            Age: {property.minChildrenAge ?? 0}–{property.maxChildrenAge ?? '17+'} yrs
+                            Ages {property.minChildrenAge ?? 0}–{property.maxChildrenAge ?? '17+'} yrs
                           </span>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <div className={`p-2 rounded-lg border flex items-center justify-between ${
-                          property.allowInfants !== false ? 'bg-muted/40 border-border text-foreground' : 'bg-muted/20 border-dashed text-muted-foreground line-through'
-                        }`}>
-                          <span>Infants (&lt; 2y)</span>
-                          {property.allowInfants !== false ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-                          )}
-                        </div>
-
-                        <div className={`p-2 rounded-lg border flex items-center justify-between ${
-                          property.allowToddlers !== false ? 'bg-muted/40 border-border text-foreground' : 'bg-muted/20 border-dashed text-muted-foreground line-through'
-                        }`}>
-                          <span>Toddlers (2-5y)</span>
-                          {property.allowToddlers !== false ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-                          )}
-                        </div>
-
-                        <div className={`p-2 rounded-lg border flex items-center justify-between ${
-                          property.allowSchoolAge !== false ? 'bg-muted/40 border-border text-foreground' : 'bg-muted/20 border-dashed text-muted-foreground line-through'
-                        }`}>
-                          <span>School (6-12y)</span>
-                          {property.allowSchoolAge !== false ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-                          )}
-                        </div>
-
-                        <div className={`p-2 rounded-lg border flex items-center justify-between ${
-                          property.allowTeens !== false ? 'bg-muted/40 border-border text-foreground' : 'bg-muted/20 border-dashed text-muted-foreground line-through'
-                        }`}>
-                          <span>Teens (13-17y)</span>
-                          {property.allowTeens !== false ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-                          )}
-                        </div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <AgeChip label="Infants (<2y)" allowed={property.allowInfants !== false} />
+                        <AgeChip label="Toddlers (2-5y)" allowed={property.allowToddlers !== false} />
+                        <AgeChip label="School (6-12y)" allowed={property.allowSchoolAge !== false} />
+                        <AgeChip label="Teens (13-17y)" allowed={property.allowTeens !== false} />
                       </div>
                     </div>
                   </div>
 
                   {/* Amenities */}
-                  <div className="pt-2 border-t">
+                  <div className="border-t pt-6">
                     <AmenityDisplay amenities={property.amenities} />
                   </div>
 
-                  {/* Custom Rules */}
+                  {/* Custom rules */}
                   {property.rules && property.rules.length > 0 && (
-                    <div className="pt-2 border-t">
-                      <h3 className="font-semibold text-foreground mb-3">Additional Rules</h3>
+                    <div className="space-y-3 border-t pt-6">
+                      <SectionTitle>Additional Rules</SectionTitle>
                       <ul className="space-y-2">
                         {property.rules.map((rule: string, index: number) => (
                           <li key={index} className="flex items-start text-sm text-muted-foreground">
-                            <AlertCircle className="h-4 w-4 mr-2 mt-0.5 shrink-0 text-warning" />
-                            <span className="break-words min-w-0">{rule}</span>
+                            <AlertCircle className="mr-2 mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                            <span className="min-w-0 break-words">{rule}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
 
-                  {/* Custom Preferences */}
+                  {/* Custom preferences */}
                   {property.preferences && property.preferences.length > 0 && (
-                    <div className="pt-2 border-t">
-                      <h3 className="font-semibold text-foreground mb-3">Additional Preferences</h3>
+                    <div className="space-y-3 border-t pt-6">
+                      <SectionTitle>Additional Preferences</SectionTitle>
                       <div className="flex flex-wrap gap-2">
                         {property.preferences.map((pref: string, index: number) => (
                           <Badge key={index} variant="secondary">
@@ -813,14 +848,13 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
               </Card>
             </div>
 
-            {/* Sidebar: price + location + similar. Sticky sudhu boro (950px+ height) desktop screen e, jate kokhono overlap na kore */}
+            {/* ============================== Sidebar =============================== */}
+            {/* Sticky only on tall desktop screens (950px+) so it never overlaps */}
             <aside className="min-w-0 space-y-6 lg:self-start lg:[@media(min-height:950px)]:sticky lg:[@media(min-height:950px)]:top-24">
               <Card>
-                <CardContent className="p-4 sm:p-6 space-y-4">
+                <CardContent className="space-y-4 p-4 sm:p-6">
                   <div>
-                    <div className="text-2xl sm:text-3xl font-bold text-primary">
-                      {formatCurrency(property.rent)}
-                    </div>
+                    <div className="text-2xl font-bold text-primary sm:text-3xl">{formatCurrency(property.rent)}</div>
                     <div className="text-sm text-muted-foreground">per month</div>
                   </div>
 
@@ -832,7 +866,7 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                   )}
 
                   <div className="flex gap-2">
-                    {user?.role?.includes('tenant') && (
+                    {isTenant && (
                       <Button
                         variant={isFavourited(propertyId) ? 'default' : 'outline'}
                         size="sm"
@@ -840,8 +874,8 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                         className="flex-1"
                         disabled={isTogglingFavourite}
                       >
-                        <Heart className={`h-4 w-4 mr-2 ${isFavourited(propertyId) ? 'fill-current' : ''}`} />
-                        {isTogglingFavourite ? 'Saving...' : (isFavourited(propertyId) ? 'Saved' : 'Save')}
+                        <Heart className={`mr-2 h-4 w-4 ${isFavourited(propertyId) ? 'fill-current' : ''}`} />
+                        {isTogglingFavourite ? 'Saving...' : isFavourited(propertyId) ? 'Saved' : 'Save'}
                       </Button>
                     )}
                     <Button variant="outline" size="sm" onClick={handleShare} aria-label="Share this property">
@@ -849,14 +883,10 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                     </Button>
                   </div>
 
-                  {/* Action Buttons */}
-                  {user?.role?.includes('tenant') && property.status === 'available' && (
+                  {/* Tenant actions */}
+                  {showTenantActions && (
                     <>
-                      <Button
-                        className="w-full"
-                        onClick={handleRequestVisit}
-                        disabled={pendingVisitRequest}
-                      >
+                      <Button className="w-full" onClick={handleRequestVisit} disabled={pendingVisitRequest}>
                         {pendingVisitRequest ? 'Already Requested' : 'Request Visit'}
                       </Button>
                       <Button
@@ -870,32 +900,28 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                     </>
                   )}
 
-                  {/* Landlord Actions */}
-                  {user?.role?.includes('landlord') && property.landlordId === user.id && (
-                    <div className="pt-4 border-t">
+                  {/* Landlord actions */}
+                  {isLandlord && isOwnProperty && (
+                    <div className="border-t pt-4">
                       <div className="flex gap-2">
                         <Button className="flex-1" variant="outline" asChild>
                           <Link href={`/landlord/properties/${propertyId}/edit`}>
-                            <Edit className="h-4 w-4 mr-2" />
+                            <Edit className="mr-2 h-4 w-4" />
                             Edit
                           </Link>
                         </Button>
-                        <Button
-                          className="flex-1"
-                          variant="destructive"
-                          onClick={() => setIsDeleteDialogOpen(true)}
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" />
+                        <Button className="flex-1" variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+                          <Trash2 className="mr-2 h-4 w-4" />
                           Delete
                         </Button>
                       </div>
                     </div>
                   )}
 
-                  {/* View on Map */}
+                  {/* Directions */}
                   <Button className="w-full" variant="outline" asChild>
                     <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
-                      <Navigation className="h-4 w-4 mr-2" />
+                      <Navigation className="mr-2 h-4 w-4" />
                       Get Directions
                     </a>
                   </Button>
@@ -904,29 +930,25 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
 
               {/* Map */}
               {hasCoords && (
-                <Card>
+                <Card className="overflow-hidden">
                   <CardContent className="p-0">
                     <div className="h-64 sm:h-80">
-                      <PropertyMap
-                        properties={[property]}
-                        center={[property.lat!, property.lng!]}
-                        height="100%"
-                      />
+                      <PropertyMap properties={[property]} center={[property.lat!, property.lng!]} height="100%" />
                     </div>
                   </CardContent>
                 </Card>
               )}
 
-              {/* Landlord Profile */}
+              {/* Landlord profile */}
               {activeLandlord && (
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg flex items-center gap-2">
+                  <CardHeader className="px-4 pb-3 pt-5 sm:p-6">
+                    <CardTitle className="flex items-center gap-2 text-lg">
                       <User className="h-5 w-5" />
                       Landlord
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+                  <CardContent className="space-y-3 px-4 pb-5 pt-0 sm:p-6 sm:pt-0">
                     {isLoadingLandlord ? (
                       <div className="space-y-2">
                         <Skeleton className="h-4 w-3/4" />
@@ -939,32 +961,41 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
                             <img
                               src={activeLandlord.avatarUrl}
                               alt={activeLandlord.fullName}
-                              className="h-14 w-14 rounded-full object-cover border-2 border-border"
+                              className="h-14 w-14 rounded-full border-2 border-border object-cover"
                               onError={(e) => {
                                 e.currentTarget.style.display = 'none';
                                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
                               }}
                             />
                           ) : null}
-                          <div className={`h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center border-2 border-primary/20 ${activeLandlord.avatarUrl ? 'hidden' : ''}`}>
+                          <div
+                            className={`flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary/20 bg-primary/10 ${
+                              activeLandlord.avatarUrl ? 'hidden' : ''
+                            }`}
+                          >
                             <User className="h-7 w-7 text-primary" />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-semibold text-foreground truncate">{activeLandlord.fullName}</div>
-                            <div className="text-sm text-muted-foreground">Member since {activeLandlord.memberSince}</div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-foreground">{activeLandlord.fullName}</div>
+                            <div className="text-sm text-muted-foreground">
+                              Member since {activeLandlord.memberSince}
+                            </div>
                           </div>
                         </div>
                         {activeLandlord.landlordInfo && (
-                          <div className="space-y-2 pt-2 border-t">
+                          <div className="space-y-2 border-t pt-3">
                             {activeLandlord.landlordInfo.businessName && (
                               <div className="flex items-center gap-2 text-sm">
-                                <Building2 className="h-4 w-4 text-muted-foreground" />
+                                <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 <span className="text-foreground">{activeLandlord.landlordInfo.businessName}</span>
                               </div>
                             )}
                             <div className="flex items-center gap-2 text-sm">
-                              <Building2 className="h-4 w-4 text-muted-foreground" />
-                              <span className="text-foreground">{activeLandlord.landlordInfo.propertyCount} {activeLandlord.landlordInfo.propertyCount === 1 ? 'property' : 'properties'} listed</span>
+                              <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              <span className="text-foreground">
+                                {activeLandlord.landlordInfo.propertyCount}{' '}
+                                {activeLandlord.landlordInfo.propertyCount === 1 ? 'property' : 'properties'} listed
+                              </span>
                             </div>
                             {activeLandlord.landlordInfo.bio && (
                               <p className="text-sm text-muted-foreground">{activeLandlord.landlordInfo.bio}</p>
@@ -980,20 +1011,15 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
               {/* Documents */}
               {property.documents && property.documents.length > 0 && (
                 <Card>
-                  <CardHeader>
+                  <CardHeader className="px-4 pb-3 pt-5 sm:p-6">
                     <CardTitle className="text-lg">Documents</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-2">
+                  <CardContent className="space-y-2 px-4 pb-5 pt-0 sm:p-6 sm:pt-0">
                     {property.documents.map((doc: any) => (
-                      <Button
-                        key={doc.id}
-                        variant="ghost"
-                        className="w-full justify-start"
-                        asChild
-                      >
+                      <Button key={doc.id} variant="ghost" className="w-full justify-start" asChild>
                         <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                          <FileText className="h-4 w-4 mr-2" />
-                          {doc.name}
+                          <FileText className="mr-2 h-4 w-4 shrink-0" />
+                          <span className="truncate">{doc.name}</span>
                         </a>
                       </Button>
                     ))}
@@ -1005,58 +1031,49 @@ export function PropertyDetailContent({ propertyId }: { propertyId: string }) {
         </div>
       </div>
 
-      {/* Mobile Sticky Floating Bottom CTA Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-xl px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] flex items-center justify-between gap-3 shadow-2xl lg:hidden">
+      {/* ===================== Mobile sticky bottom CTA bar ===================== */}
+      {/* Price on the left, both primary actions on the right (Visit + Apply).
+          Save lives in the sidebar card, so the bar stays uncluttered at 360px. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border/80 bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-xl lg:hidden">
         <div className="min-w-0">
-          <div className="text-xl font-black text-teal-600 dark:text-teal-400 leading-none truncate">
+          <div className="truncate text-lg font-extrabold leading-none text-primary">
             {formatCurrency(property.rent)}
           </div>
-          <div className="text-[11px] font-medium text-muted-foreground mt-0.5 truncate">
-            {property.deposit ? `Deposit: ${formatCurrency(property.deposit)}` : 'per month'}
-          </div>
+          <div className="mt-1 truncate text-[11px] font-medium text-muted-foreground">per month</div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {user?.role?.includes('tenant') && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleToggleFavourite}
-              disabled={isTogglingFavourite}
-              className="h-11 w-11 rounded-xl shrink-0"
-              aria-label="Save property"
-            >
-              <Heart className={`h-4 w-4 ${isFavourited(propertyId) ? 'fill-rose-500 text-rose-500' : ''}`} />
-            </Button>
-          )}
-
-          {user?.role?.includes('tenant') && property.status === 'available' ? (
-            <Button
-              onClick={handleRequestVisit}
-              disabled={pendingVisitRequest}
-              className="h-11 px-5 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-md text-sm"
-            >
-              {pendingVisitRequest ? 'Already Requested' : 'Request Visit'}
-            </Button>
-          ) : user?.role?.includes('landlord') && property.landlordId === user.id ? (
-            <Button
-              asChild
-              className="h-11 px-5 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-md text-sm"
-            >
+        <div className="flex shrink-0 items-center gap-2">
+          {showTenantActions ? (
+            <>
+              <Button
+                variant="outline"
+                onClick={handleApply}
+                disabled={pendingApplication}
+                className="h-11 rounded-xl px-4 text-sm font-semibold"
+              >
+                {pendingApplication ? 'Applied' : 'Apply'}
+              </Button>
+              <Button
+                onClick={handleRequestVisit}
+                disabled={pendingVisitRequest}
+                className="h-11 rounded-xl px-4 text-sm font-semibold shadow-md"
+              >
+                {pendingVisitRequest ? 'Requested' : 'Request Visit'}
+              </Button>
+            </>
+          ) : isLandlord && isOwnProperty ? (
+            <Button asChild className="h-11 rounded-xl px-6 text-sm font-semibold shadow-md">
               <Link href={`/landlord/properties/${propertyId}/edit`}>Edit</Link>
             </Button>
           ) : !isAuthenticated ? (
-            <Button
-              asChild
-              className="h-11 px-5 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-md text-sm"
-            >
+            <Button asChild className="h-11 rounded-xl px-6 text-sm font-semibold shadow-md">
               <Link href="/login">Sign In</Link>
             </Button>
           ) : null}
         </div>
       </div>
 
-      {/* Dialogs */}
+      {/* ================================ Dialogs =============================== */}
       <VisitRequestDialog
         open={isVisitDialogOpen}
         onOpenChange={setIsVisitDialogOpen}

@@ -68,7 +68,6 @@ const initialFormData = {
   allowedOccupation: 'ANY',
   allowedMaritalStatus: 'ANY',
   allowedFamilyType: 'ANY',
-  maxFamilySize: '',
   maxOccupancy: '',
   minChildrenAge: '',
   maxChildrenAge: '',
@@ -210,7 +209,6 @@ function LandlordPropertiesContent() {
         allowedOccupation: property.allowedOccupation || 'ANY',
         allowedMaritalStatus: property.allowedMaritalStatus || 'ANY',
         allowedFamilyType: property.allowedFamilyType || 'ANY',
-        maxFamilySize: property.maxFamilySize?.toString() || '',
         maxOccupancy: property.maxOccupancy?.toString() || '',
         minChildrenAge: property.minChildrenAge?.toString() || '',
         maxChildrenAge: property.maxChildrenAge?.toString() || '',
@@ -281,7 +279,6 @@ function LandlordPropertiesContent() {
         allowedOccupation: formData.allowedOccupation !== 'ANY' ? formData.allowedOccupation : undefined,
         allowedMaritalStatus: formData.allowedMaritalStatus !== 'ANY' ? formData.allowedMaritalStatus : undefined,
         allowedFamilyType: formData.allowedFamilyType !== 'ANY' ? formData.allowedFamilyType : undefined,
-        maxFamilySize: formData.maxFamilySize ? parseInt(formData.maxFamilySize) : undefined,
         maxOccupancy: formData.maxOccupancy ? parseInt(formData.maxOccupancy) : undefined,
         minChildrenAge: formData.minChildrenAge ? parseInt(formData.minChildrenAge) : undefined,
         maxChildrenAge: formData.maxChildrenAge ? parseInt(formData.maxChildrenAge) : undefined,
@@ -365,7 +362,6 @@ function LandlordPropertiesContent() {
         allowedOccupation: formData.allowedOccupation !== 'ANY' ? formData.allowedOccupation : undefined,
         allowedMaritalStatus: formData.allowedMaritalStatus !== 'ANY' ? formData.allowedMaritalStatus : undefined,
         allowedFamilyType: formData.allowedFamilyType !== 'ANY' ? formData.allowedFamilyType : undefined,
-        maxFamilySize: formData.maxFamilySize ? parseInt(formData.maxFamilySize) : undefined,
         maxOccupancy: formData.maxOccupancy ? parseInt(formData.maxOccupancy) : undefined,
         minChildrenAge: formData.minChildrenAge ? parseInt(formData.minChildrenAge) : undefined,
         maxChildrenAge: formData.maxChildrenAge ? parseInt(formData.maxChildrenAge) : undefined,
@@ -822,18 +818,6 @@ function LandlordPropertiesContent() {
                           <option value="BACHELOR">Bachelor only</option>
                           <option value="SUBLET">Sublet only</option>
                         </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="maxFamilySize">Max Family Size</Label>
-                        <Input
-                          id="maxFamilySize"
-                          type="number"
-                          min="1"
-                          placeholder="e.g., 4"
-                          value={formData.maxFamilySize}
-                          onChange={(e) => setFormData({ ...formData, maxFamilySize: e.target.value })}
-                        />
                       </div>
 
                       <div className="space-y-2">
@@ -1383,18 +1367,6 @@ function LandlordPropertiesContent() {
                           <option value="BACHELOR">Bachelor only</option>
                           <option value="SUBLET">Sublet only</option>
                         </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="maxFamilySize">Max Family Size</Label>
-                        <Input
-                          id="maxFamilySize"
-                          type="number"
-                          min="1"
-                          placeholder="e.g., 4"
-                          value={formData.maxFamilySize}
-                          onChange={(e) => setFormData({ ...formData, maxFamilySize: e.target.value })}
-                        />
                       </div>
 
                       <div className="space-y-2">

@@ -17,6 +17,11 @@ interface AuthContextType {
   logout: () => Promise<void>;
   googleLogin: (credential: string, role?: 'tenant' | 'landlord') => Promise<User>;
   refreshUser: () => Promise<void>;
+  switchRole: (role: 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN') => Promise<User>;
+  activeRole: 'tenant' | 'landlord' | 'moderator' | 'admin' | 'super_admin' | null;
+  availableRoles: string[];
+  effectivePermissions: string[];
+  isSwitchingRole: boolean;
   userVersion: number;
 }
 
@@ -26,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [userVersion, setUserVersion] = useState(0);
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
 
   // Initialize and restore session on mount
   useEffect(() => {
@@ -158,6 +164,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const switchRole = useCallback(async (role: 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN'): Promise<User> => {
+    if (isSwitchingRole) throw new Error('A role switch is already in progress');
+    setIsSwitchingRole(true);
+    try {
+      await apiClient.users.switchActiveRole(role);
+      const liveUser = await apiClient.auth.getMe();
+      setUser(liveUser);
+      setUserVersion(prev => prev + 1);
+      return liveUser;
+    } finally {
+      setIsSwitchingRole(false);
+    }
+  }, [isSwitchingRole]);
+
   const refreshUser = useCallback(async (): Promise<void> => {
     try {
       const liveUser = await apiClient.auth.getMe();
@@ -187,6 +207,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         googleLogin,
         refreshUser,
+        switchRole,
+        activeRole: user?.activeRole ?? user?.role ?? null,
+        availableRoles: user?.roles || [],
+        effectivePermissions: user?.effectivePermissions || user?.permissions || [],
+        isSwitchingRole,
         userVersion,
       }}
     >

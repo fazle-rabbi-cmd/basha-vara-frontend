@@ -52,7 +52,7 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, switchRole, isSwitchingRole } = useAuth();
   const { locale, toggleLocale } = useLocale();
   const { theme, toggleTheme } = useTheme();
   const t = useTranslations();
@@ -264,10 +264,19 @@ export function DashboardSidebar({
           {availableRoles.map((roleOption) => {
             const isSelected = roleOption === activeRole;
             return (
-              <Link
+              <button
                 key={roleOption}
-                href={getDashboardRouteForRole(roleOption)}
-                onClick={onNavigate}
+                type="button"
+                disabled={isSwitchingRole}
+                onClick={async () => {
+                  try {
+                    await switchRole(roleOption.toUpperCase() as 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN');
+                    onNavigate?.();
+                    window.location.assign(getDashboardRouteForRole(roleOption));
+                  } catch {
+                    // The previous role and navigation remain intact.
+                  }
+                }}
                 className={cn(
                   'rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors',
                   isSelected
@@ -276,7 +285,7 @@ export function DashboardSidebar({
                 )}
               >
                 {WORKSPACE_ROLE_LABELS[roleOption]}
-              </Link>
+              </button>
             );
           })}
         </div>

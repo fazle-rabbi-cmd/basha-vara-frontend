@@ -315,7 +315,6 @@ export const common = {
     allowedOccupation: 'অনুমোদিত পেশা',
     allowedMaritalStatus: 'অনুমোদিত বৈবাহিক অবস্থা',
     allowedFamilyType: 'অনুমোদিত ফ্যামিলি টাইপ',
-    maxFamilySize: 'সর্বোচ্চ ফ্যামিলি সাইজ',
     maxOccupancy: 'সর্বোচ্চ অকিউপেন্সি',
     minChildrenAge: 'সর্বনিম্ন শিশু বয়স',
     maxChildrenAge: 'সর্বোচ্চ শিশু বয়স',

@@ -87,10 +87,10 @@ export default function TenantDashboardPage() {
             <Skeleton variant="text" className="h-9 w-64 mb-2" />
             <Skeleton variant="text" className="h-5 w-96" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
             {[1, 2, 3].map((i) => (
               <Card key={i}>
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   <Skeleton variant="text" className="h-5 w-24 mb-2" />
                   <Skeleton variant="text" className="h-8 w-16" />
                 </CardContent>
@@ -117,17 +117,17 @@ export default function TenantDashboardPage() {
           </div>
 
         {/* Stats Cards - Clickable */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
           <Link href="/tenant/favourites" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.saved}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{favourites.length}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.saved}</p>
+                    <p className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{favourites.length}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Heart className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Heart className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -135,14 +135,14 @@ export default function TenantDashboardPage() {
           </Link>
           <Link href="/tenant/visits" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.visitRequests}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.visitRequests}</p>
+                    <p className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingVisits}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Calendar className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <Calendar className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>
@@ -150,14 +150,14 @@ export default function TenantDashboardPage() {
           </Link>
           <Link href="/tenant/applications" className="group">
             <Card className="rounded-2xl border-border/80 shadow-xs hover:shadow-md transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer h-full">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.applications}</p>
-                    <p className="text-2xl sm:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{t.common.nav.applications}</p>
+                    <p className="text-xl sm:text-2xl md:text-3xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{pendingApplications}</p>
                   </div>
-                  <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <FileText className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <FileText className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
                 </div>
               </CardContent>

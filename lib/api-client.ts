@@ -12,6 +12,7 @@ import {
   PaginatedResponse,
   LoginCredentials,
   RegisterData,
+  SystemPermission,
 } from '@/types';
 import { normalizePaginatedResponse } from '@/lib/pagination';
 import { emitApiMutation, subscribeToApiMutations } from '@/lib/app-mutation-events';
@@ -160,7 +161,6 @@ export function normalizeProperty(raw: any): Property {
     allowedOccupation: raw.allowedOccupation || undefined,
     allowedMaritalStatus: raw.allowedMaritalStatus || undefined,
     allowedFamilyType: raw.allowedFamilyType || undefined,
-    maxFamilySize: raw.maxFamilySize !== null && raw.maxFamilySize !== undefined ? Number(raw.maxFamilySize) : undefined,
     maxOccupancy: raw.maxOccupancy !== null && raw.maxOccupancy !== undefined ? Number(raw.maxOccupancy) : undefined,
     minChildrenAge: raw.minChildrenAge !== null && raw.minChildrenAge !== undefined ? Number(raw.minChildrenAge) : undefined,
     maxChildrenAge: raw.maxChildrenAge !== null && raw.maxChildrenAge !== undefined ? Number(raw.maxChildrenAge) : undefined,
@@ -218,8 +218,19 @@ export function normalizeUser(raw: any): User {
       bio: raw.landlordProfile.bio || undefined,
     } : undefined,
     hasPassword: typeof raw.hasPassword === 'boolean' ? raw.hasPassword : undefined,
-    role: primaryRole,
+    role: (raw.activeRole ? String(raw.activeRole).toLowerCase() : primaryRole) as UserRole,
+    activeRole: (raw.activeRole ? String(raw.activeRole).toLowerCase() : primaryRole) as UserRole,
     roles: rolesArray,
+    permissions: Array.isArray(raw.effectivePermissions)
+      ? raw.effectivePermissions
+      : Array.isArray(raw.permissions)
+        ? raw.permissions
+        : [],
+    effectivePermissions: Array.isArray(raw.effectivePermissions)
+      ? raw.effectivePermissions
+      : Array.isArray(raw.permissions)
+        ? raw.permissions
+        : [],
     status: raw.status || 'ACTIVE',
     emailVisibility: raw.emailVisibility || 'MASKED',
     phoneVisibility: raw.phoneVisibility || 'MASKED',
@@ -468,6 +479,12 @@ export const apiClient = {
 
   // Users & Profiles
   users: {
+    getActiveRole: async () => fetchJson<{ activeRole: string; assignedRoles: string[]; effectivePermissions: SystemPermission[] }>('/users/active-role'),
+    switchActiveRole: async (activeRole: 'TENANT' | 'LANDLORD' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN') =>
+      fetchJson<{ activeRole: string; effectivePermissions: SystemPermission[] }>('/users/active-role', {
+        method: 'PATCH',
+        body: JSON.stringify({ activeRole }),
+      }),
     getMyProfile: async (): Promise<User> => {
       const data = await fetchJson<any>('/users/me');
       return normalizeUser(data);
@@ -785,7 +802,6 @@ export const apiClient = {
         allowedOccupation: data.allowedOccupation,
         allowedMaritalStatus: data.allowedMaritalStatus,
         allowedFamilyType: data.allowedFamilyType,
-        maxFamilySize: data.maxFamilySize,
         maxOccupancy: data.maxOccupancy,
         minChildrenAge: data.minChildrenAge,
         maxChildrenAge: data.maxChildrenAge,
@@ -833,7 +849,6 @@ export const apiClient = {
         allowedOccupation: data.allowedOccupation,
         allowedMaritalStatus: data.allowedMaritalStatus,
         allowedFamilyType: data.allowedFamilyType,
-        maxFamilySize: data.maxFamilySize,
         maxOccupancy: data.maxOccupancy,
         minChildrenAge: data.minChildrenAge,
         maxChildrenAge: data.maxChildrenAge,

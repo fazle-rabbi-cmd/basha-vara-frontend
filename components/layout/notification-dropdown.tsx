@@ -5,6 +5,7 @@ import { Bell, User, FileText, Calendar, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useNotifications } from '@/features/notifications/notification-context';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 import { useAuth } from '@/features/auth/auth-context';
 import { useRouter } from 'next/navigation';
 import { Notification } from '@/types';
@@ -51,14 +52,21 @@ export function NotificationDropdown() {
       });
     }
 
-    const isLandlord = user?.roles?.includes('landlord');
-    const isTenant = user?.roles?.includes('tenant');
+    const activeRole = resolveActiveWorkspaceRole('/notifications', user);
 
     if (notification.data?.applicationId) {
-      const path = isLandlord ? '/landlord/applications' : isTenant ? '/tenant/applications' : '/applications';
+      const path = activeRole === 'landlord'
+        ? '/landlord/applications'
+        : activeRole === 'tenant'
+          ? '/tenant/applications'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.visitId) {
-      const path = isLandlord ? '/landlord/visits' : isTenant ? '/tenant/visits' : '/visits';
+      const path = activeRole === 'landlord'
+        ? '/landlord/visits'
+        : activeRole === 'tenant'
+          ? '/tenant/visits'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.propertyId) {
       router.push(`/property-detail?id=${notification.data.propertyId}`);

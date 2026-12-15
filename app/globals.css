@@ -10,23 +10,100 @@
 
   --background: #ffffff;
   --foreground: #171717;
+  
+  /* Primary scale (teal) */
   --primary: #0d9488;
+  --primary-50: #f0fdfa;
+  --primary-100: #ccfbf1;
+  --primary-200: #99f6e4;
+  --primary-300: #5eead4;
+  --primary-400: #2dd4bf;
+  --primary-500: #14b8a6;
+  --primary-600: #0d9488;
+  --primary-700: #0f766e;
+  --primary-800: #115e59;
+  --primary-900: #134e4a;
+  --primary-950: #042f2e;
+  --primary-foreground: #ffffff;
   --primary-light: #2dd4bf;
   --primary-dark: #115e59;
-  --primary-foreground: #ffffff;
+  
+  /* Accent */
   --accent: #f97316;
   --accent-foreground: #ffffff;
+  
+  /* Muted scale (gray) */
   --muted: #f5f5f5;
+  --muted-50: #fafafa;
+  --muted-100: #f5f5f5;
+  --muted-200: #e5e5e5;
+  --muted-300: #d4d4d4;
+  --muted-400: #a3a3a3;
+  --muted-500: #737373;
+  --muted-600: #525252;
+  --muted-700: #404040;
+  --muted-800: #262626;
+  --muted-900: #171717;
+  --muted-950: #0a0a0a;
   --muted-foreground: #737373;
+  
+  /* Border */
   --border: #e5e5e5;
+  
+  /* Card */
   --card: #ffffff;
   --card-foreground: #171717;
+  
+  /* Error scale (red) */
   --error: #ef4444;
+  --error-50: #fef2f2;
+  --error-100: #fee2e2;
+  --error-200: #fecaca;
+  --error-300: #fca5a5;
+  --error-400: #f87171;
+  --error-500: #ef4444;
+  --error-600: #dc2626;
+  --error-700: #b91c1c;
+  --error-800: #991b1b;
+  --error-900: #7f1d1d;
+  --error-950: #450a0a;
   --error-foreground: #ffffff;
+  
+  /* Success scale (green) */
   --success: #22c55e;
+  --success-50: #f0fdf4;
+  --success-100: #dcfce7;
+  --success-200: #bbf7d0;
+  --success-300: #86efac;
+  --success-400: #4ade80;
+  --success-500: #22c55e;
+  --success-600: #16a34a;
+  --success-700: #15803d;
+  --success-800: #166534;
+  --success-900: #14532d;
+  --success-950: #052e16;
   --success-foreground: #ffffff;
+  
+  /* Warning scale (amber) */
   --warning: #f59e0b;
+  --warning-50: #fffbeb;
+  --warning-100: #fef3c7;
+  --warning-200: #fde68a;
+  --warning-300: #fcd34d;
+  --warning-400: #fbbf24;
+  --warning-500: #f59e0b;
+  --warning-600: #d97706;
+  --warning-700: #b45309;
+  --warning-800: #92400e;
+  --warning-900: #78350f;
+  --warning-950: #451a03;
   --warning-foreground: #ffffff;
+
+  /* Popover/Menu */
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
 
   /* Form controls */
   --input-bg: #ffffff;
@@ -64,23 +141,100 @@
 
   --background: #0a0a0a;
   --foreground: #ededed;
+  
+  /* Primary scale (teal) - inverted for dark mode */
   --primary: #2dd4bf;
+  --primary-50: #042f2e;
+  --primary-100: #115e59;
+  --primary-200: #134e4a;
+  --primary-300: #0f766e;
+  --primary-400: #0d9488;
+  --primary-500: #14b8a6;
+  --primary-600: #2dd4bf;
+  --primary-700: #5eead4;
+  --primary-800: #99f6e4;
+  --primary-900: #ccfbf1;
+  --primary-950: #f0fdfa;
+  --primary-foreground: #0a0a0a;
   --primary-light: #5eead4;
   --primary-dark: #0d9488;
-  --primary-foreground: #0a0a0a;
+  
+  /* Accent */
   --accent: #fb923c;
   --accent-foreground: #0a0a0a;
+  
+  /* Muted scale (gray) - inverted for dark mode */
   --muted: #262626;
+  --muted-50: #0a0a0a;
+  --muted-100: #171717;
+  --muted-200: #262626;
+  --muted-300: #404040;
+  --muted-400: #525252;
+  --muted-500: #737373;
+  --muted-600: #a3a3a3;
+  --muted-700: #d4d4d4;
+  --muted-800: #e5e5e5;
+  --muted-900: #f5f5f5;
+  --muted-950: #fafafa;
   --muted-foreground: #a3a3a3;
+  
+  /* Border */
   --border: #3a3a3a;
+  
+  /* Card */
   --card: #171717;
   --card-foreground: #ededed;
+  
+  /* Error scale (red) - adjusted for dark mode */
   --error: #f87171;
+  --error-50: #450a0a;
+  --error-100: #7f1d1d;
+  --error-200: #991b1b;
+  --error-300: #b91c1c;
+  --error-400: #dc2626;
+  --error-500: #ef4444;
+  --error-600: #f87171;
+  --error-700: #fca5a5;
+  --error-800: #fecaca;
+  --error-900: #fee2e2;
+  --error-950: #fef2f2;
   --error-foreground: #0a0a0a;
+  
+  /* Success scale (green) - adjusted for dark mode */
   --success: #4ade80;
+  --success-50: #052e16;
+  --success-100: #14532d;
+  --success-200: #166534;
+  --success-300: #15803d;
+  --success-400: #16a34a;
+  --success-500: #22c55e;
+  --success-600: #4ade80;
+  --success-700: #86efac;
+  --success-800: #bbf7d0;
+  --success-900: #dcfce7;
+  --success-950: #f0fdf4;
   --success-foreground: #0a0a0a;
+  
+  /* Warning scale (amber) - adjusted for dark mode */
   --warning: #fbbf24;
+  --warning-50: #451a03;
+  --warning-100: #78350f;
+  --warning-200: #92400e;
+  --warning-300: #b45309;
+  --warning-400: #d97706;
+  --warning-500: #f59e0b;
+  --warning-600: #fbbf24;
+  --warning-700: #fcd34d;
+  --warning-800: #fde68a;
+  --warning-900: #fef3c7;
+  --warning-950: #fffbeb;
   --warning-foreground: #0a0a0a;
+
+  /* Popover/Menu */
+  --popover: #171717;
+  --popover-foreground: #ededed;
+  --accent: #262626;
+  --accent-foreground: #ededed;
 
   /* Form controls: field bg card theke alada, border 3:1+ contrast */
   --input-bg: #1c1c1c;
@@ -121,7 +275,7 @@ body {
   overflow-x: clip; /* hidden na, tai position: sticky kaj korbe */
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: Inter, var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", Roboto, Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

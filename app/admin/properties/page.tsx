@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import {
   Building2,
   Search,
@@ -15,16 +16,22 @@ import {
   Home,
   RefreshCw,
   AlertCircle,
+  Check,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { Property, ListingStatus } from '@/types';
 import { Pagination } from '@/components/ui/pagination';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { BulkModerationActions } from '@/components/features/moderator/bulk-moderation-actions';
 
 const ADMIN_PROPERTY_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -48,6 +55,10 @@ function AdminPropertiesModerationContent() {
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<Set<string>>(new Set());
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [propertyToSuspend, setPropertyToSuspend] = useState<{ id: string; title: string } | null>(null);
 
   const fetchProperties = useCallback(async () => {
     const req = beginRequest();
@@ -116,40 +127,116 @@ function AdminPropertiesModerationContent() {
     }
   };
 
-  const handleSuspend = async (id: string, title: string) => {
+  const handleSuspendClick = (id: string, title: string) => {
+    setPropertyToSuspend({ id, title });
+    setSuspendDialogOpen(true);
+  };
+
+  const handleConfirmSuspend = async () => {
+    if (!propertyToSuspend) return;
     try {
-      await apiClient.admin.updatePropertyStatus(id, 'paused');
+      await apiClient.admin.updatePropertyStatus(propertyToSuspend.id, 'paused');
       setProperties((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status: 'paused' as ListingStatus } : p)),
+        prev.map((p) => (p.id === propertyToSuspend.id ? { ...p, status: 'paused' as ListingStatus } : p)),
       );
-      showToast('error', `Listing "${title}" has been suspended/paused.`);
+      showToast('error', `Listing "${propertyToSuspend.title}" has been suspended/paused.`);
     } catch {
       showToast('error', 'Failed to suspend listing.');
+    } finally {
+      setSuspendDialogOpen(false);
+      setPropertyToSuspend(null);
+    }
+  };
+
+  const togglePropertySelection = (propertyId: string) => {
+    setSelectedPropertyIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(propertyId)) {
+        newSet.delete(propertyId);
+      } else {
+        newSet.add(propertyId);
+      }
+      return newSet;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedPropertyIds(new Set());
+  };
+
+  const handleBulkPublish = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'available')
+        )
+      );
+      showToast('success', `Published ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to publish properties');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkPause = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'paused')
+        )
+      );
+      showToast('success', `Paused ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to pause properties');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkArchive = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'archived')
+        )
+      );
+      showToast('success', `Archived ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to archive properties');
+    } finally {
+      setIsBulkProcessing(false);
     }
   };
 
   return (
+    <>
     <div>
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              Property Moderation & Catalog
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm md:text-base">
-              Audit listings, verify safety and amenity representations, and govern live listings.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={fetchProperties} disabled={isLoading} className="hidden sm:flex">
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Badge variant="outline" className="px-3 py-1 text-sm">
-              Total Catalog: {pagination.total}
-            </Badge>
-          </div>
-        </div>
+        <DashboardPageHeader
+          title="Property Moderation & Catalog"
+          description="Audit listings, verify safety and amenity representations, and govern live listings."
+          eyebrow="Admin workspace"
+          actions={(
+            <>
+              <Badge variant="outline" className="px-3 py-1 text-sm">
+                Total Catalog: {pagination.total}
+              </Badge>
+              <Button variant="outline" size="sm" onClick={fetchProperties} disabled={isLoading}>
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </>
+          )}
+        />
 
         {/* Filters and Search */}
         <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
@@ -198,6 +285,16 @@ function AdminPropertiesModerationContent() {
           </CardContent>
         </Card>
 
+        {/* Bulk Actions Bar */}
+        <BulkModerationActions
+          selectedCount={selectedPropertyIds.size}
+          onPublish={handleBulkPublish}
+          onPause={handleBulkPause}
+          onArchive={handleBulkArchive}
+          onClear={clearSelection}
+          isProcessing={isBulkProcessing}
+        />
+
         {/* Listings List */}
         <div className="space-y-4">
           {isLoading ? (
@@ -216,13 +313,11 @@ function AdminPropertiesModerationContent() {
               ))}
             </div>
           ) : fetchError ? (
-            <Card className="p-8 text-center border-destructive/30">
-              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
-              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
-              <Button variant="outline" size="sm" onClick={fetchProperties}>
-                Try Again
-              </Button>
-            </Card>
+            <DashboardFetchError
+              message={fetchError}
+              onRetry={fetchProperties}
+              isRetrying={isLoading}
+            />
           ) : filteredProperties.length === 0 ? (
             <Card className="p-12 text-center border-dashed">
               <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-60" />
@@ -235,8 +330,15 @@ function AdminPropertiesModerationContent() {
             filteredProperties.map((prop) => (
               <Card
                 key={prop.id}
-                className="overflow-hidden hover:border-primary/40 transition-all shadow-sm"
+                className={cn('overflow-hidden hover:border-primary/40 transition-all shadow-sm relative', selectedPropertyIds.has(prop.id) && 'ring-2 ring-primary')}
               >
+                <button
+                  type="button"
+                  onClick={() => togglePropertySelection(prop.id)}
+                  className="absolute top-4 left-4 z-10 h-6 w-6 rounded-md border-2 bg-background/90 backdrop-blur-sm transition-colors flex items-center justify-center hover:bg-background"
+                >
+                  {selectedPropertyIds.has(prop.id) && <Check className="h-4 w-4 text-primary" />}
+                </button>
                 <div className="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   {/* Property Info */}
                   <div className="flex items-start gap-4 flex-1">
@@ -297,7 +399,7 @@ function AdminPropertiesModerationContent() {
                       <Button
                         variant="destructive"
                         size="sm"
-                        onClick={() => handleSuspend(prop.id, prop.title)}
+                        onClick={() => handleSuspendClick(prop.id, prop.title)}
                       >
                         <Ban className="h-4 w-4 mr-1.5" />
                         Suspend
@@ -333,6 +435,33 @@ function AdminPropertiesModerationContent() {
           ariaLabel="Admin properties pagination"
         />
     </div>
+
+    {/* Suspend Confirmation Dialog */}
+    <Dialog open={suspendDialogOpen} onOpenChange={setSuspendDialogOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Suspend Property Listing</DialogTitle>
+          <DialogDescription>
+            Are you sure you want to suspend "{propertyToSuspend?.title}"? This will remove it from the live catalog.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setSuspendDialogOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleConfirmSuspend}
+          >
+            Suspend Listing
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
 

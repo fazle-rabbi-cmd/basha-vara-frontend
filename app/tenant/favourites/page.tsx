@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
-import { ArrowRight, Heart, RefreshCw, AlertCircle } from 'lucide-react';
+import { ArrowRight, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useFavourites } from '@/features/favourites/favourite-context';
@@ -14,6 +14,9 @@ import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { PropertyCard } from '@/components/shared/property-card';
 import { PropertyCardSkeleton } from '@/components/shared/property-card-skeleton';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { PropertyComparison, CompareToggle } from '@/components/features/tenant/property-comparison';
 
 const FAVOURITE_PAGE_SIZES = [12, 24, 48] as const;
 
@@ -33,6 +36,8 @@ function TenantFavouritesContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [showComparison, setShowComparison] = useState(false);
 
   const loadFavourites = useCallback(async () => {
     const req = beginRequest();
@@ -82,6 +87,12 @@ function TenantFavouritesContent() {
     await loadFavourites();
   };
 
+  const handleToggleCompare = (propertyId: string) => {
+    setCompareIds((prev) =>
+      prev.includes(propertyId) ? prev.filter((id) => id !== propertyId) : [...prev, propertyId].slice(0, 3)
+    );
+  };
+
   if (isLoading && !hasLoadedOnce) {
     return (
       <div>
@@ -98,35 +109,32 @@ function TenantFavouritesContent() {
 
   return (
     <div>
-          <div ref={resultsTopRef} className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground mb-1">Saved Properties</h1>
-              <p className="text-muted-foreground text-sm">
-                {pagination.total} bookmark{pagination.total === 1 ? '' : 's'} saved to your account
-              </p>
-            </div>
-            <Button variant="outline" size="sm" onClick={loadFavourites} disabled={isLoading} className="hidden sm:flex">
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          </div>
+          <DashboardPageHeader
+            title="Saved Properties"
+            description={`${pagination.total} bookmark${pagination.total === 1 ? '' : 's'} saved to your account`}
+            eyebrow="Tenant workspace"
+            actions={
+              compareIds.length > 0 && (
+                <Button size="sm" onClick={() => setShowComparison(true)}>
+                  Compare ({compareIds.length})
+                </Button>
+              )
+            }
+          />
+          <div ref={resultsTopRef} />
 
         {fetchError ? (
-          <Card className="border-destructive/30">
-            <CardContent className="p-8 text-center">
-              <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-              <p className="font-medium text-foreground mb-3">{fetchError}</p>
-              <Button variant="outline" size="sm" onClick={loadFavourites}>
-                Try Again
-              </Button>
-            </CardContent>
-          </Card>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={loadFavourites}
+            isRetrying={isLoading}
+          />
         ) : properties.length === 0 ? (
-          <Card>
+          <Card className="rounded-xl border-border/70 shadow-sm">
             <CardContent className="p-12 text-center">
               <Heart className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-foreground mb-2">No saved properties yet</h2>
-              <p className="text-muted-foreground mb-6">
+              <h2 className="text-xl font-semibold text-foreground mb-2 leading-tight">No saved properties yet</h2>
+              <p className="text-muted-foreground mb-6 leading-relaxed">
                 Start browsing and bookmark properties you&apos;re interested in inspecting
               </p>
               <Button asChild>
@@ -141,12 +149,18 @@ function TenantFavouritesContent() {
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {properties.map((property) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  onToggleFavourite={() => handleRemoveFavourite(property.id)}
-                  isFavourited={true}
-                />
+                <div key={property.id} className="relative">
+                  <CompareToggle
+                    isSelected={compareIds.includes(property.id)}
+                    onToggle={() => handleToggleCompare(property.id)}
+                    count={compareIds.indexOf(property.id) + 1}
+                  />
+                  <PropertyCard
+                    property={property}
+                    onToggleFavourite={() => handleRemoveFavourite(property.id)}
+                    isFavourited={true}
+                  />
+                </div>
               ))}
             </div>
             <Pagination
@@ -163,6 +177,16 @@ function TenantFavouritesContent() {
               ariaLabel="Saved properties pagination"
             />
           </>
+        )}
+
+        {showComparison && (
+          <PropertyComparison
+            properties={properties}
+            onClose={() => {
+              setShowComparison(false);
+              setCompareIds([]);
+            }}
+          />
         )}
       </div>
   );

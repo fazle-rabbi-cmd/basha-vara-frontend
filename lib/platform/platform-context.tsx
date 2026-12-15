@@ -20,25 +20,34 @@ export interface PlatformContextType {
 const PlatformContext = createContext<PlatformContextType | undefined>(undefined);
 
 export function PlatformProvider({ children }: { children: React.ReactNode }) {
-  const [isNative, setIsNative] = useState(false);
-  const [platform, setPlatform] = useState<PlatformType>('web');
-  const [isMobile, setIsMobile] = useState(false); // Default to false to avoid hydration mismatch
-  const [isOnline, setIsOnline] = useState(true);
-  const [connectionType, setConnectionType] = useState('unknown');
+  const [state, setState] = useState({
+    isNative: false,
+    platform: 'web' as PlatformType,
+    isMobile: false,
+    isOnline: true,
+    connectionType: 'unknown',
+  });
+
+  const { isNative, platform, isMobile, isOnline, connectionType } = state;
 
   // Detect platform and screen size
   useEffect(() => {
     const native = Capacitor.isNativePlatform();
-    setIsNative(native);
     const plat = Capacitor.getPlatform() as PlatformType;
-    setPlatform(plat || (native ? 'android' : 'web'));
+    const mobileWidth = window.innerWidth < 768;
+
+    setState(prev => ({
+      ...prev,
+      isNative: native,
+      platform: plat || (native ? 'android' : 'web'),
+      isMobile: native || mobileWidth,
+    }));
 
     const checkScreen = () => {
       const mobileWidth = window.innerWidth < 768;
-      setIsMobile(native || mobileWidth);
+      setState(prev => ({ ...prev, isMobile: native || mobileWidth }));
     };
 
-    checkScreen();
     window.addEventListener('resize', checkScreen);
 
     // Network status listener
@@ -46,19 +55,25 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const initNetwork = async () => {
       try {
         const status = await Network.getStatus();
-        setIsOnline(status.connected);
-        setConnectionType(status.connectionType);
+        setState(prev => ({
+          ...prev,
+          isOnline: status.connected,
+          connectionType: status.connectionType,
+        }));
 
         networkListener = await Network.addListener('networkStatusChange', (s) => {
-          setIsOnline(s.connected);
-          setConnectionType(s.connectionType);
+          setState(prev => ({
+            ...prev,
+            isOnline: s.connected,
+            connectionType: s.connectionType,
+          }));
         });
-      } catch (err) {
+      } catch {
         // Fallback for standard browser
         if (typeof window !== 'undefined' && 'onLine' in navigator) {
-          setIsOnline(navigator.onLine);
-          const handleOnline = () => setIsOnline(true);
-          const handleOffline = () => setIsOnline(false);
+          setState(prev => ({ ...prev, isOnline: navigator.onLine }));
+          const handleOnline = () => setState(prev => ({ ...prev, isOnline: true }));
+          const handleOffline = () => setState(prev => ({ ...prev, isOnline: false }));
           window.addEventListener('online', handleOnline);
           window.addEventListener('offline', handleOffline);
         }

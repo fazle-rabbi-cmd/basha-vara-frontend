@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
-import { Calendar, Clock, MapPin, X, MessageSquare, Video, Lock, Shield, Pencil, Users, CheckCircle2, Sparkles, Search, AlertCircle, ExternalLink } from 'lucide-react';
+import { Calendar, Clock, MapPin, X, MessageSquare, Video, Lock, Shield, Pencil, Users, CheckCircle2, Sparkles, ExternalLink, LayoutList, LayoutGrid } from 'lucide-react';
 import { VideoCallDialog } from '@/components/features/video-call/video-call-dialog';
 import { TokenHoldDialog } from '@/components/features/visit/token-hold-dialog';
 import { OtpVerificationDialog } from '@/components/features/visit/otp-verification-dialog';
 import { ApplicationDialog } from '@/components/features/application-dialog';
 import { EditVisitDialog } from '@/components/features/edit-visit-dialog';
+import { VisitTimeline } from '@/components/features/tenant/visit-timeline';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useVisits } from '@/features/visits/visit-service';
@@ -24,6 +24,8 @@ import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useChatWidget } from '@/components/features/messaging/chat-widget-context';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 
 const TENANT_VISIT_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -63,6 +65,7 @@ function TenantVisitsContent() {
   const [visitToEditDetails, setVisitToEditDetails] = useState<any>(null);
   const [applicationDialogOpen, setApplicationDialogOpen] = useState(false);
   const [applicationVisit, setApplicationVisit] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'timeline'>('table');
 
   const handleApplyWithVisit = (visit: any) => {
     setApplicationVisit(visit);
@@ -192,63 +195,61 @@ function TenantVisitsContent() {
             </p>
           </div>
 
-          <div className="mb-4 rounded-lg border border-border bg-card p-3">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="relative w-full md:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search by property or area..."
-                  aria-label="Search my visit requests"
-                  className="pl-9"
-                />
-              </div>
-              <div className="text-sm text-muted-foreground" aria-live="polite">
-                {isLoading ? 'Updating…' : `${pagination.total} visit requests`}
-              </div>
-            </div>
-          </div>
+          <DashboardListToolbar
+            searchValue={searchInput}
+            onSearchChange={setSearchInput}
+            searchPlaceholder="Search by property or area..."
+            onRefresh={loadVisits}
+            isRefreshing={isLoading}
+            actions={
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setViewMode(viewMode === 'table' ? 'timeline' : 'table')}
+                title={viewMode === 'table' ? 'Timeline view' : 'Table view'}
+              >
+                {viewMode === 'table' ? <LayoutGrid className="h-4 w-4" /> : <LayoutList className="h-4 w-4" />}
+              </Button>
+            }
+            filters={[
+              ['all', 'All'],
+              ['pending', 'Pending'],
+              ['accepted', 'Accepted'],
+              ['declined', 'Declined'],
+              ['completed', 'Completed'],
+              ['cancelled', 'Cancelled'],
+              ['expired', 'Expired'],
+            ].map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                variant={statusFilter === value ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
+                aria-pressed={statusFilter === value}
+              >
+                {label}
+              </Button>
+            ))}
+          />
 
-          <div ref={resultsTopRef} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter visit requests by status">
-            <span className="mr-2 text-sm text-muted-foreground">Filter:</span>
-              {[
-                ['all', 'All'],
-                ['pending', 'Pending'],
-                ['accepted', 'Accepted'],
-                ['declined', 'Declined'],
-                ['completed', 'Completed'],
-                ['cancelled', 'Cancelled'],
-                ['expired', 'Expired'],
-              ].map(([value, label]) => (
-                <Button
-                  key={value}
-                  type="button"
-                  variant={statusFilter === value ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
-                  aria-pressed={statusFilter === value}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+          <div ref={resultsTopRef} className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+            {isLoading ? 'Updating…' : `${pagination.total} visit requests`}
+          </div>
 
         {fetchError ? (
-          <div className="rounded-lg border border-destructive/30 bg-card p-8 text-center">
-            <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-            <p className="font-medium text-foreground mb-3">{fetchError}</p>
-            <Button variant="outline" size="sm" onClick={loadVisits}>
-              Try Again
-            </Button>
-          </div>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={loadVisits}
+            isRetrying={isLoading}
+          />
         ) : visitDetails.length === 0 ? (
-          <div className="rounded-lg border border-border bg-card p-12 text-center">
+          <div className="rounded-lg border border-border bg-card p-12 text-center rounded-xl shadow-sm">
             <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">
+            <h2 className="text-xl font-semibold text-foreground mb-2 leading-tight">
               {searchQuery || statusFilter !== 'all' ? 'No matching visit requests found' : 'No visit requests yet'}
             </h2>
-            <p className="text-muted-foreground mb-6">
+            <p className="text-muted-foreground mb-6 leading-relaxed">
               {searchQuery || statusFilter !== 'all'
                 ? 'Try adjusting your search or filter status'
                 : 'Browse properties and request visits to see them in person'}
@@ -271,104 +272,118 @@ function TenantVisitsContent() {
           </div>
         ) : (
           <>
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[800px] text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Property</th>
-                    <th className="px-4 py-3">Schedule</th>
-                    <th className="px-4 py-3">Visit</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {visitDetails.map((visit) => (
-                    <tr key={visit.id} className="hover:bg-muted/20">
-                      <td className="max-w-[220px] px-4 py-4 align-middle">
-                        <Link href={`/property-detail?id=${visit.propertyId}`} className="block">
-                          <p className="truncate font-semibold text-foreground">{visit.property?.title || 'Rental Property'}</p>
-                          <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            {visit.property?.area || 'Area not specified'}
-                          </p>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-4 align-middle">
-                        <p className="flex items-center gap-1.5 font-medium text-foreground">
-                          <Calendar className="h-3.5 w-3.5 text-primary" />
-                          {formatDate(visit.requestedDate)}
-                        </p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Clock className="h-3.5 w-3.5" />
-                          {visit.requestedTime}
-                        </p>
-                      </td>
-                      <td className="px-4 py-4 align-middle">
-                        <p className="flex items-center gap-1.5 font-medium">
-                          {visit.visitType === 'VIDEO_CALL' ? <Video className="h-3.5 w-3.5 text-primary" /> : <Users className="h-3.5 w-3.5 text-primary" />}
-                          {visit.visitType === 'IN_PERSON' ? 'In person' : 'Video call'}
-                        </p>
-                        {visit.visitType === 'IN_PERSON' && (
-                          <p className="mt-1 text-xs text-muted-foreground">{visit.guestCount || 1} guest(s)</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-4 align-middle">
-                        <Badge variant={getStatusBadgeVariant(visit.status)} className="whitespace-nowrap">
-                          {visit.status.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase())}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-4 align-middle">
-                        <div className="flex justify-end gap-1.5">
-                          {(visit.status?.toLowerCase() === 'completed' || visit.visitVerifiedAt) && (
-                            <Button variant="default" size="sm" onClick={() => handleApplyWithVisit(visit)} className="bg-green-600 hover:bg-green-700 text-white">
-                              <Sparkles className="mr-1 h-3.5 w-3.5" /> Apply
-                            </Button>
-                          )}
-                          {visit.property?.landlord && (
-                            <Button variant="ghost" size="icon" onClick={() => openChat(visit.property.landlord.id, visit.propertyId)} aria-label={`Message landlord`}>
-                              <MessageSquare className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {visit.status?.toLowerCase() === 'accepted' && visit.visitType === 'VIDEO_CALL' && (
-                            <Button variant="ghost" size="sm" onClick={() => { setSelectedVisitId(visit.id); setVideoCallDialogOpen(true); }}>
-                              <Video className="mr-1 h-3.5 w-3.5" /> Call
-                            </Button>
-                          )}
-                          {visit.status?.toLowerCase() === 'accepted' && !visit.tokenHoldAmount && (
-                            <Button variant="outline" size="sm" onClick={() => { setSelectedVisit(visit); setTokenHoldDialogOpen(true); }}>
-                              <Lock className="mr-1 h-3.5 w-3.5" /> Token
-                            </Button>
-                          )}
-                          {visit.status?.toLowerCase() === 'accepted' && !visit.visitVerifiedAt && (
-                            <Button variant="default" size="sm" onClick={() => { setSelectedVisit(visit); setOtpDialogOpen(true); }}>
-                              <Shield className="mr-1 h-3.5 w-3.5" /> Check-in
-                            </Button>
-                          )}
-                          {visit.status?.toLowerCase() === 'pending' && (
-                            <Button variant="outline" size="sm" onClick={() => { setVisitToEdit(visit); setVisitToEditDetails(visitDetails.find(v => v.id === visit.id) || null); setEditDialogOpen(true); }}>
-                              <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                            </Button>
-                          )}
-                          {(visit.status?.toLowerCase() === 'pending' || visit.status?.toLowerCase() === 'accepted') && (
-                            <Button variant="ghost" size="sm" onClick={() => handleCancelClick(visit.id)}>
-                              <X className="mr-1 h-3.5 w-3.5" /> Cancel
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon" asChild aria-label="View property">
-                            <Link href={`/property-detail?id=${visit.propertyId}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </td>
+          {viewMode === 'timeline' ? (
+            <VisitTimeline
+              visits={visitDetails}
+              onMessageLandlord={openChat}
+              onVideoCall={(visitId) => { setSelectedVisitId(visitId); setVideoCallDialogOpen(true); }}
+              onTokenHold={(visit) => { setSelectedVisit(visit); setTokenHoldDialogOpen(true); }}
+              onCheckIn={(visit) => { setSelectedVisit(visit); setOtpDialogOpen(true); }}
+              onEdit={(visit) => { setVisitToEdit(visit); setVisitToEditDetails(visitDetails.find(v => v.id === visit.id) || null); setEditDialogOpen(true); }}
+              onCancel={handleCancelClick}
+              onApply={handleApplyWithVisit}
+              onViewProperty={(propertyId) => window.open(`/property-detail?id=${propertyId}`, '_blank')}
+            />
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[800px] text-left text-sm">
+                  <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Property</th>
+                      <th className="px-4 py-3">Schedule</th>
+                      <th className="px-4 py-3">Visit</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {visitDetails.map((visit) => (
+                      <tr key={visit.id} className="hover:bg-muted/20">
+                        <td className="max-w-[220px] px-4 py-4 align-middle">
+                          <Link href={`/property-detail?id=${visit.propertyId}`} className="block">
+                            <p className="truncate font-semibold text-foreground">{visit.property?.title || 'Rental Property'}</p>
+                            <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              {visit.property?.area || 'Area not specified'}
+                            </p>
+                          </Link>
+                        </td>
+                        <td className="px-4 py-4 align-middle">
+                          <p className="flex items-center gap-1.5 font-medium text-foreground">
+                            <Calendar className="h-3.5 w-3.5 text-primary" />
+                            {formatDate(visit.requestedDate)}
+                          </p>
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Clock className="h-3.5 w-3.5" />
+                            {visit.requestedTime}
+                          </p>
+                        </td>
+                        <td className="px-4 py-4 align-middle">
+                          <p className="flex items-center gap-1.5 font-medium">
+                            {visit.visitType === 'VIDEO_CALL' ? <Video className="h-3.5 w-3.5 text-primary" /> : <Users className="h-3.5 w-3.5 text-primary" />}
+                            {visit.visitType === 'IN_PERSON' ? 'In person' : 'Video call'}
+                          </p>
+                          {visit.visitType === 'IN_PERSON' && (
+                            <p className="mt-1 text-xs text-muted-foreground">{visit.guestCount || 1} guest(s)</p>
+                          )}
+                        </td>
+                        <td className="px-4 py-4 align-middle">
+                          <Badge variant={getStatusBadgeVariant(visit.status)} className="whitespace-nowrap">
+                            {visit.status.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase())}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-4 align-middle">
+                          <div className="flex justify-end gap-1.5">
+                            {(visit.status?.toLowerCase() === 'completed' || visit.visitVerifiedAt) && (
+                              <Button variant="default" size="sm" onClick={() => handleApplyWithVisit(visit)} className="bg-success hover:bg-success/90 text-white">
+                                <Sparkles className="mr-1 h-3.5 w-3.5" /> Apply
+                              </Button>
+                            )}
+                            {visit.property?.landlord && (
+                              <Button variant="ghost" size="icon" onClick={() => openChat(visit.property.landlord.id, visit.propertyId)} aria-label={`Message landlord`}>
+                                <MessageSquare className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {visit.status?.toLowerCase() === 'accepted' && visit.visitType === 'VIDEO_CALL' && (
+                              <Button variant="ghost" size="sm" onClick={() => { setSelectedVisitId(visit.id); setVideoCallDialogOpen(true); }}>
+                                <Video className="mr-1 h-3.5 w-3.5" /> Call
+                              </Button>
+                            )}
+                            {visit.status?.toLowerCase() === 'accepted' && !visit.tokenHoldAmount && (
+                              <Button variant="outline" size="sm" onClick={() => { setSelectedVisit(visit); setTokenHoldDialogOpen(true); }}>
+                                <Lock className="mr-1 h-3.5 w-3.5" /> Token
+                              </Button>
+                            )}
+                            {visit.status?.toLowerCase() === 'accepted' && !visit.visitVerifiedAt && (
+                              <Button variant="default" size="sm" onClick={() => { setSelectedVisit(visit); setOtpDialogOpen(true); }}>
+                                <Shield className="mr-1 h-3.5 w-3.5" /> Check-in
+                              </Button>
+                            )}
+                            {visit.status?.toLowerCase() === 'pending' && (
+                              <Button variant="outline" size="sm" onClick={() => { setVisitToEdit(visit); setVisitToEditDetails(visitDetails.find(v => v.id === visit.id) || null); setEditDialogOpen(true); }}>
+                                <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                              </Button>
+                            )}
+                            {(visit.status?.toLowerCase() === 'pending' || visit.status?.toLowerCase() === 'accepted') && (
+                              <Button variant="ghost" size="sm" onClick={() => handleCancelClick(visit.id)}>
+                                <X className="mr-1 h-3.5 w-3.5" /> Cancel
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" asChild aria-label="View property">
+                              <Link href={`/property-detail?id=${visit.propertyId}`}>
+                                <ExternalLink className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
           <Pagination
             page={pagination.page || page}
             totalPages={pagination.totalPages}

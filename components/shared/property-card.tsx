@@ -160,8 +160,8 @@ export const PropertyCard = memo(function PropertyCard({
           </div>
         </div>
 
-        {/* Favourite Button - moved to bottom for clean design */}
-        {!isLandlordView && showFavouriteButton && (
+        {/* Favourite Button - moved to bottom for clean design, only for logged-in tenants */}
+        {!isLandlordView && showFavouriteButton && user?.role === 'tenant' && (
           <div className="mt-4">
             <Button
               type="button"

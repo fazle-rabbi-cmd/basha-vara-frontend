@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { usePathname } from 'next/navigation';
 import { Calendar, FileText, User, Bell, CheckCircle, Clock, Trash2, AlertCircle } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Button } from '@/components/ui/button';
@@ -13,13 +14,15 @@ import { useNotifications } from '@/features/notifications/notification-context'
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Notification } from '@/types';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
-import { subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { mutationMatchesResource, subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 
 type NotificationFilter = 'all' | 'unread' | 'visits' | 'applications' | 'properties';
 const NOTIFICATION_PAGE_SIZES = [10, 20, 50] as const;
 
 function NotificationsContent() {
   const { user } = useAuth();
+  const pathname = usePathname();
   const { unreadCount: globalUnreadCount, markAsRead: contextMarkAsRead, markAllAsRead: contextMarkAllAsRead } = useNotifications();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,6 +33,7 @@ function NotificationsContent() {
     defaultLimit: 20,
     allowedLimits: NOTIFICATION_PAGE_SIZES,
   });
+  const activeRole = resolveActiveWorkspaceRole(pathname, user);
 
   const rawFilter = searchParams.get('filter');
   const filter: NotificationFilter =
@@ -46,6 +50,7 @@ function NotificationsContent() {
     const req = beginRequest();
     setIsLoading(true);
     setFetchError(null);
+    const role = activeRole ? activeRole.toUpperCase() : undefined;
     try {
       const [res, unread] = await Promise.all([
         notificationService.getNotificationsPaginated(
@@ -54,10 +59,11 @@ function NotificationsContent() {
             limit,
             unreadOnly: filter === 'unread' ? true : undefined,
             category: filter !== 'all' && filter !== 'unread' ? filter : undefined,
+            role,
           },
           { signal: req.signal },
         ),
-        notificationService.getUnreadCount().catch(() => null),
+        notificationService.getUnreadCount(role).catch(() => null),
       ]);
       if (!req.isCurrent()) return;
 
@@ -81,15 +87,22 @@ function NotificationsContent() {
         setIsLoading(false);
       }
     }
-  }, [beginRequest, page, limit, filter, updateQueryParams]);
+  }, [beginRequest, page, limit, filter, updateQueryParams, activeRole]);
 
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
 
   useEffect(() => subscribeToApiMutations(({ endpoint }) => {
-    if (endpoint.includes('/notifications')) void loadNotifications();
+    if (mutationMatchesResource(endpoint, 'notifications')) void loadNotifications();
   }), [loadNotifications]);
+
+  // Refetch notifications when workspace/role changes
+  useEffect(() => {
+    if (user?.id) {
+      void loadNotifications();
+    }
+  }, [activeRole, user?.id, loadNotifications]);
 
   const filteredNotifications = localNotifications;
 
@@ -106,16 +119,22 @@ function NotificationsContent() {
       });
     }
 
-    // Determine user role for navigation
-    const isLandlord = user?.roles?.includes('landlord');
-    const isTenant = user?.roles?.includes('tenant');
+    const activeRole = resolveActiveWorkspaceRole('/notifications', user);
 
     // Navigate based on notification type - check applicationId first
     if (notification.data?.applicationId) {
-      const path = isLandlord ? '/landlord/applications' : isTenant ? '/tenant/applications' : '/applications';
+      const path = activeRole === 'landlord'
+        ? '/landlord/applications'
+        : activeRole === 'tenant'
+          ? '/tenant/applications'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.visitId) {
-      const path = isLandlord ? '/landlord/visits' : isTenant ? '/tenant/visits' : '/visits';
+      const path = activeRole === 'landlord'
+        ? '/landlord/visits'
+        : activeRole === 'tenant'
+          ? '/tenant/visits'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.propertyId) {
       router.push(`/property-detail?id=${notification.data.propertyId}`);

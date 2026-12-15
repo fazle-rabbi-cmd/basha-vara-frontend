@@ -68,7 +68,7 @@ class ApiError extends Error {
   }
 }
 
-// Helper to normalize status between backend (PUBLISHED, PAUSED, RENTED) and frontend
+// Helper to normalize status between backend (PUBLISHED, PAUSED, RENTED, DRAFT, ARCHIVED) and frontend
 export function normalizeListingStatus(status: string): ListingStatus {
   switch (status?.toUpperCase()) {
     case 'PUBLISHED':
@@ -76,8 +76,9 @@ export function normalizeListingStatus(status: string): ListingStatus {
     case 'RENTED':
       return 'rented';
     case 'PAUSED':
-    case 'DRAFT':
       return 'paused';
+    case 'DRAFT':
+      return 'draft';
     case 'ARCHIVED':
       return 'archived';
     default:
@@ -93,6 +94,8 @@ export function denormalizeListingStatus(status: ListingStatus): string {
       return 'RENTED';
     case 'paused':
       return 'PAUSED';
+    case 'draft':
+      return 'DRAFT';
     case 'archived':
       return 'ARCHIVED';
     default:
@@ -607,8 +610,11 @@ export const apiClient = {
       const q = query.toString();
       return fetchJson<any[]>(`/messages${q ? `?${q}` : ''}`, {}, 3, 1000, true);
     },
-    getConversations: async () => {
-      return fetchJson<any[]>('/messages/conversations', {}, 3, 1000, true);
+    getConversations: async (role?: string) => {
+      const query = new URLSearchParams();
+      if (role) query.set('role', role);
+      const qs = query.toString();
+      return fetchJson<any[]>(`/messages/conversations${qs ? `?${qs}` : ''}`, {}, 3, 1000, true);
     },
     markAsRead: async (messageId: string) => {
       return fetchJson<any>(`/messages/${messageId}/read`, {
@@ -1259,7 +1265,7 @@ export const apiClient = {
   // Notifications
   notifications: {
     getNotifications: async (
-      params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+      params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number; role?: string },
       requestOptions?: { signal?: AbortSignal },
     ): Promise<PaginatedResponse<AppNotification>> => {
       const normalized = typeof params === 'boolean' ? { unreadOnly: params } : params;
@@ -1268,6 +1274,7 @@ export const apiClient = {
       if (normalized?.category && normalized.category !== 'all') query.set('category', normalized.category);
       if (normalized?.page) query.set('page', String(normalized.page));
       if (normalized?.limit) query.set('limit', String(normalized.limit));
+      if (normalized?.role) query.set('role', normalized.role);
       const qs = query.toString();
       const res = await fetchJson<any>(`/notifications${qs ? `?${qs}` : ''}`, {
         signal: requestOptions?.signal,
@@ -1288,8 +1295,11 @@ export const apiClient = {
       );
     },
 
-    getUnreadCount: async (): Promise<number> => {
-      const res = await fetchJson<{ count: number }>('/notifications/unread-count', {}, 3, 1000, true);
+    getUnreadCount: async (role?: string): Promise<number> => {
+      const query = new URLSearchParams();
+      if (role) query.set('role', role);
+      const qs = query.toString();
+      const res = await fetchJson<{ count: number }>(`/notifications/unread-count${qs ? `?${qs}` : ''}`, {}, 3, 1000, true);
       return res?.count || 0;
     },
 

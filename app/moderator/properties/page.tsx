@@ -18,9 +18,11 @@ import {
   RefreshCw,
   AlertTriangle,
   AlertCircle,
+  Check,
 } from 'lucide-react';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { ListingStatus, Property } from '@/types';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
@@ -28,6 +30,10 @@ import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indi
 import { Pagination } from '@/components/ui/pagination';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { BulkModerationActions } from '@/components/features/moderator/bulk-moderation-actions';
 
 const MODERATOR_PAGE_SIZES = [12, 24, 48] as const;
 
@@ -50,6 +56,8 @@ function ModeratorPropertiesContent() {
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<Set<string>>(new Set());
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
 
   const fetchProperties = useCallback(async () => {
     const req = beginRequest();
@@ -120,6 +128,76 @@ function ModeratorPropertiesContent() {
     }
   };
 
+  const togglePropertySelection = (propertyId: string) => {
+    setSelectedPropertyIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(propertyId)) {
+        newSet.delete(propertyId);
+      } else {
+        newSet.add(propertyId);
+      }
+      return newSet;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedPropertyIds(new Set());
+  };
+
+  const handleBulkPublish = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'available')
+        )
+      );
+      showToast('success', `Published ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to publish properties');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkPause = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'paused')
+        )
+      );
+      showToast('success', `Paused ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to pause properties');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkArchive = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.admin.updatePropertyStatus(id, 'archived')
+        )
+      );
+      showToast('success', `Archived ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      await fetchProperties();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to archive properties');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
   const getStatusBadgeVariant = (status: string): 'error' | 'success' | 'default' | 'secondary' | 'warning' => {
     switch (status?.toLowerCase()) {
       case 'available':
@@ -147,24 +225,20 @@ function ModeratorPropertiesContent() {
         threshold={80}
       />
         <div>
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                Property Moderation
-              </h1>
-              <p className="text-muted-foreground mt-1 text-sm md:text-base">
-                Review and manage property listings to ensure quality and compliance.
-              </p>
-            </div>
-            <Button variant="outline" size="sm" onClick={fetchProperties} disabled={isLoading} className="hidden sm:flex">
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          </div>
+          <DashboardPageHeader
+            title="Property Moderation"
+            description="Review and manage property listings to ensure quality and compliance."
+            eyebrow="Moderation workspace"
+            actions={(
+              <Button variant="outline" size="sm" onClick={fetchProperties} disabled={isLoading}>
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            )}
+          />
 
           {/* Filter Bar */}
-          <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
+          <Card ref={resultsTopRef} className="mb-6 border-border/70 shadow-sm">
             <CardContent className="p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="relative">
@@ -201,6 +275,16 @@ function ModeratorPropertiesContent() {
             </CardContent>
           </Card>
 
+          {/* Bulk Actions Bar */}
+          <BulkModerationActions
+            selectedCount={selectedPropertyIds.size}
+            onPublish={handleBulkPublish}
+            onPause={handleBulkPause}
+            onArchive={handleBulkArchive}
+            onClear={clearSelection}
+            isProcessing={isBulkProcessing}
+          />
+
           {/* Properties Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {isLoading ? (
@@ -215,12 +299,12 @@ function ModeratorPropertiesContent() {
                 </Card>
               ))
             ) : fetchError ? (
-              <div className="col-span-full rounded-lg border border-destructive/30 bg-card p-8 text-center">
-                <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-                <p className="font-medium text-foreground mb-3">{fetchError}</p>
-                <Button variant="outline" size="sm" onClick={fetchProperties}>
-                  Try Again
-                </Button>
+              <div className="col-span-full">
+                <DashboardFetchError
+                  message={fetchError}
+                  onRetry={fetchProperties}
+                  isRetrying={isLoading}
+                />
               </div>
             ) : properties.length === 0 ? (
               <div className="col-span-full text-center py-12">
@@ -229,7 +313,14 @@ function ModeratorPropertiesContent() {
               </div>
             ) : (
               properties.map((property) => (
-                <Card key={property.id} className="border-border/70 shadow-sm overflow-hidden">
+                <Card key={property.id} className={cn('border-border/70 shadow-sm overflow-hidden relative', selectedPropertyIds.has(property.id) && 'ring-2 ring-primary')}>
+                  <button
+                    type="button"
+                    onClick={() => togglePropertySelection(property.id)}
+                    className="absolute top-3 left-3 z-10 h-6 w-6 rounded-md border-2 bg-background/90 backdrop-blur-sm transition-colors flex items-center justify-center hover:bg-background"
+                  >
+                    {selectedPropertyIds.has(property.id) && <Check className="h-4 w-4 text-primary" />}
+                  </button>
                   {property.photos && property.photos.length > 0 && (
                     <div className="relative h-48 bg-muted">
                       <img

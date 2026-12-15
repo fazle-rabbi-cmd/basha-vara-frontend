@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
-import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, Search, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye, ExternalLink, AlertCircle } from 'lucide-react';
+import { FileText, MapPin, DollarSign, Check, X, Star, ImageOff, Phone, Mail, User, Filter, FileText as FileIcon, Image as LucideImage, ChevronDown, ChevronUp, Search, MessageSquare, CreditCard, FileSignature, Shield, CheckCircle2, Eye, ExternalLink, AlertCircle, LayoutList, LayoutGrid } from 'lucide-react';
 import { ApplicationPipelineStepper } from '@/components/features/application-pipeline-stepper';
 import { UserContactDisplay } from '@/components/shared/user-contact-display';
 import { PaymentDialog } from '@/components/features/payment/payment-dialog';
 import { LeaseAgreementDialog } from '@/components/features/lease-agreement/lease-agreement-dialog';
 import { PoliceVerificationDialog } from '@/components/features/police-verification/police-verification-dialog';
+import { ApplicationPipeline } from '@/components/features/tenant/application-pipeline';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useApplications } from '@/features/applications/application-service';
@@ -53,6 +54,9 @@ import { formatCurrency } from '@/lib/utils';
 import { getStatusBadgeVariant } from '@/lib/status-utils';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from '@/i18n';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 
 const APPLICATION_PAGE_SIZES = [10, 25, 50] as const;
 
@@ -101,6 +105,7 @@ function LandlordApplicationsContent() {
   const [selectedTenantApplication, setSelectedTenantApplication] = useState<(RentalApplication & { property?: Property; tenant?: TenantInfo }) | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [previewDocument, setPreviewDocument] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<'card' | 'pipeline'>('card');
 
   const loadApplications = useCallback(async () => {
     if (!user?.id) return;
@@ -364,21 +369,30 @@ function LandlordApplicationsContent() {
   return (
     <>
         <div>
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-2">
-              {filterPropertyTitle ? `${t.common.applications.rentalApplications}: ${filterPropertyTitle}` : t.common.applications.rentalApplications}
-            </h1>
-            <p className="text-muted-foreground">
-              {filterPropertyTitle
-                ? t.common.applications.applicationsForProperty
-                : t.common.applications.reviewApplications}
-            </p>
-            {filterPropertyTitle && (
-              <Button variant="ghost" size="sm" asChild className="mt-2">
-                <Link href="/landlord/applications">{t.common.applications.viewAllApplications}</Link>
-              </Button>
-            )}
-          </div>
+          <DashboardPageHeader
+            title={filterPropertyTitle ? `${t.common.applications.rentalApplications}: ${filterPropertyTitle}` : t.common.applications.rentalApplications}
+            description={filterPropertyTitle
+              ? t.common.applications.applicationsForProperty
+              : t.common.applications.reviewApplications}
+            eyebrow="Landlord workspace"
+            actions={
+              <>
+                {filterPropertyTitle && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href="/landlord/applications">{t.common.applications.viewAllApplications}</Link>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setViewMode(viewMode === 'card' ? 'pipeline' : 'card')}
+                  title={viewMode === 'card' ? 'Pipeline view' : 'Card view'}
+                >
+                  {viewMode === 'card' ? <LayoutGrid className="h-4 w-4" /> : <LayoutList className="h-4 w-4" />}
+                </Button>
+              </>
+            }
+          />
 
           <div className="mb-4 rounded-lg border border-border bg-card p-3">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -434,15 +448,11 @@ function LandlordApplicationsContent() {
           </div>
 
         {fetchError ? (
-          <Card className="border-destructive/30">
-            <CardContent className="p-8 text-center">
-              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
-              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
-              <Button variant="outline" size="sm" onClick={loadApplications}>
-                {t.common.landlord.tryAgain}
-              </Button>
-            </CardContent>
-          </Card>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={loadApplications}
+            isRetrying={isLoading}
+          />
         ) : applicationDetails.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
@@ -455,8 +465,19 @@ function LandlordApplicationsContent() {
           </Card>
         ) : (
           <>
-          {false && (
-          <div className="space-y-2">
+          {viewMode === 'pipeline' ? (
+            <ApplicationPipeline
+              applications={applicationDetails}
+              onMessageLandlord={openChat}
+              onDocs={() => window.open('/tenant/profile-documents', '_blank')}
+              onEdit={(app) => { setApplicationToEdit(app); setApplicationToEditDetails(applicationDetails.find(a => a.id === app.id) || null); setEditDialogOpen(true); }}
+              onWithdraw={handleDeclineClick}
+              onLease={(app) => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}
+              onDeposit={(app) => { setSelectedApplication(app); setPaymentDialogOpen(true); }}
+              onViewProperty={(propertyId) => window.open(`/property-detail?id=${propertyId}`, '_blank')}
+            />
+          ) : (
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
             {applicationDetails.map((app) => (
               <Card key={app.id} className="hover:bg-muted/50 transition-colors">
                 <CardContent className="p-4">
@@ -750,60 +771,7 @@ function LandlordApplicationsContent() {
             ))}
           </div>
           )}
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1040px] text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Property</th>
-                    <th className="px-4 py-3">Applicant</th>
-                    <th className="px-4 py-3">Submitted</th>
-                    <th className="px-4 py-3">Rental terms</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {applicationDetails.map((app) => (
-                    <tr key={app.id} className="hover:bg-muted/20">
-                      <td className="max-w-[210px] px-4 py-4">
-                        <Link href={`/property-detail?id=${app.propertyId}`}>
-                          <p className="truncate font-semibold">{app.property?.title || 'Rental Property'}</p>
-                          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{app.property?.area || 'Area not specified'}</p>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium">{app.tenant?.name || app.tenantName || 'Applicant'}</p>
-                        {app.tenant?.tenantInfo?.occupation && <p className="mt-1 text-xs text-muted-foreground">{app.tenant.tenantInfo.occupation}</p>}
-                        {app.verifiedVisitId && <Badge variant="outline" className="mt-2 border-green-500/30 bg-green-500/10 text-green-700"><CheckCircle2 className="mr-1 h-3 w-3" />Verified visitor</Badge>}
-                      </td>
-                      <td className="px-4 py-4 text-muted-foreground">{app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '-'}</td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium">{formatCurrency(app.property?.rent || 0)} / mo</p>
-                        {app.proposedRent && <p className="mt-1 text-xs text-primary">Proposed {formatCurrency(app.proposedRent)}</p>}
-                        {app.moveInDate && <p className="mt-1 text-xs text-muted-foreground">Move-in {new Date(app.moveInDate).toLocaleDateString()}</p>}
-                      </td>
-                      <td className="px-4 py-4"><Badge variant={getStatusBadgeVariant(app.status)}>{app.status?.replace('_', ' ')}</Badge></td>
-                      <td className="px-4 py-4">
-                        <div className="flex justify-end gap-1.5">
-                          {app.status?.toLowerCase() === 'submitted' && <>
-                            <Button variant="outline" size="sm" onClick={() => handleReview(app.id)}><Eye className="mr-1 h-3.5 w-3.5" />Review</Button>
-                            <Button variant="outline" size="sm" onClick={() => handleShortlist(app.id)}><Star className="mr-1 h-3.5 w-3.5" />Shortlist</Button>
-                          </>}
-                          {app.status?.toLowerCase() === 'under_review' && <Button variant="outline" size="sm" onClick={() => handleShortlist(app.id)}><Star className="mr-1 h-3.5 w-3.5" />Shortlist</Button>}
-                          {app.status?.toLowerCase() === 'shortlisted' && <Button size="sm" onClick={() => handleAccept(app.id)}><Check className="mr-1 h-3.5 w-3.5" />Select</Button>}
-                          {app.status?.toLowerCase() === 'selected' && <Button size="sm" onClick={() => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}><FileSignature className="mr-1 h-3.5 w-3.5" />Lease</Button>}
-                          {app.tenant && <Button variant="outline" size="sm" onClick={() => openTenantProfile(app.id)}><User className="mr-1 h-3.5 w-3.5" />View Profile</Button>}
-                          {app.tenant && <Button variant="ghost" size="icon" onClick={() => openChat(app.tenant!.id, app.propertyId)} aria-label="Message applicant"><MessageSquare className="h-4 w-4" /></Button>}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          </>
+        </>
         )}
         <Pagination
           page={pagination.page || page}

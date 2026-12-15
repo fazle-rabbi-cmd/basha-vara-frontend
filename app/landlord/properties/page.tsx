@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Building2, RefreshCw, Search, AlertCircle } from 'lucide-react';
+import { Plus, Building2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
@@ -35,6 +35,9 @@ import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indi
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useTranslations } from '@/i18n';
 import { subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 
 const LocationPicker = dynamicImport(() => import('@/components/shared/location-picker').then(mod => ({ default: mod.LocationPicker })), {
   ssr: false,
@@ -117,6 +120,9 @@ function LandlordPropertiesContent() {
   const [formData, setFormData] = useState(initialFormData);
 
   const [propertyPhotos, setPropertyPhotos] = useState<any[]>([]);
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<Set<string>>(new Set());
+  const [bulkActionDialogOpen, setBulkActionDialogOpen] = useState(false);
+  const [bulkAction, setBulkAction] = useState<'available' | 'paused' | null>(null);
 
   const loadProperties = useCallback(async () => {
     const req = beginRequest();
@@ -393,6 +399,58 @@ function LandlordPropertiesContent() {
     }
   };
 
+  const handleBulkAction = async () => {
+    if (!bulkAction || selectedPropertyIds.size === 0) return;
+
+    setIsSubmitting(true);
+    try {
+      await Promise.all(
+        Array.from(selectedPropertyIds).map((id) =>
+          apiClient.properties.update(id, { status: bulkAction })
+        )
+      );
+      showToast('success', `Updated ${selectedPropertyIds.size} properties`);
+      setSelectedPropertyIds(new Set());
+      setBulkActionDialogOpen(false);
+      setBulkAction(null);
+      await loadProperties();
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to update properties');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const togglePropertySelection = (propertyId: string) => {
+    setSelectedPropertyIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(propertyId)) {
+        newSet.delete(propertyId);
+      } else {
+        newSet.add(propertyId);
+      }
+      return newSet;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedPropertyIds(new Set());
+  };
+
+  // Get the statuses of selected properties for dynamic bulk actions
+  const getSelectedPropertiesStatuses = () => {
+    const selectedProperties = properties.filter(p => selectedPropertyIds.has(p.id));
+    const statuses = new Set(selectedProperties.map(p => p.status));
+    return {
+      allAvailable: statuses.size === 1 && statuses.has('available'),
+      allPaused: statuses.size === 1 && statuses.has('paused'),
+      allRented: statuses.size === 1 && statuses.has('rented'),
+      allDraft: statuses.size === 1 && statuses.has('draft'),
+      allArchived: statuses.size === 1 && statuses.has('archived'),
+      hasMixedStatuses: statuses.size > 1,
+    };
+  };
+
   if (isLoading && !hasLoadedOnce) {
     return (
       <div>
@@ -416,41 +474,54 @@ function LandlordPropertiesContent() {
         threshold={80}
       />
         <div>
-            {/* Page header: mobile e stack, desktop e side-by-side */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8">
-              <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1 break-words">
-                  {t.common.landlord.myPropertyPortfolio}
-                </h1>
-                <p className="text-muted-foreground text-sm">
-                  {t.common.landlord.myPropertyPortfolioDesc}
-                </p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <Button variant="outline" size="sm" onClick={loadProperties} disabled={isLoading} className="hidden sm:flex">
-                  <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  {t.common.landlord.refresh}
-                </Button>
-                <Button onClick={() => setIsDialogOpen(true)} className="flex-1 sm:flex-none">
-                  <Plus className="h-5 w-5 mr-2" />
+            <DashboardPageHeader
+              title={t.common.landlord.myPropertyPortfolio}
+              description={t.common.landlord.myPropertyPortfolioDesc}
+              eyebrow="Landlord workspace"
+              actions={(
+                <Button onClick={() => setIsDialogOpen(true)}>
+                  <Plus className="mr-2 h-5 w-5" />
                   {t.common.landlord.addProperty}
                 </Button>
-              </div>
-            </div>
+              )}
+            />
 
-            <div ref={resultsTopRef} className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder={t.common.landlord.searchListings}
-                  aria-label={t.common.landlord.searchMyProperties}
-                  className="pl-9"
-                />
-              </div>
+            <DashboardListToolbar
+              searchValue={searchInput}
+              onSearchChange={setSearchInput}
+              searchPlaceholder={t.common.landlord.searchListings}
+              onRefresh={loadProperties}
+              isRefreshing={isLoading}
+              actions={
+                selectedPropertyIds.size > 0 && (() => {
+                  const statusAnalysis = getSelectedPropertiesStatuses();
+                  return (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm text-muted-foreground whitespace-nowrap">
+                        {selectedPropertyIds.size} selected
+                      </span>
+                      <Button variant="outline" size="sm" onClick={clearSelection}>
+                        Clear
+                      </Button>
+                      {/* Show "Set Available" only if not all are already available */}
+                      {!statusAnalysis.allAvailable && (
+                        <Button variant="default" size="sm" onClick={() => { setBulkAction('available'); setBulkActionDialogOpen(true); }}>
+                          Set Available
+                        </Button>
+                      )}
+                      {/* Show "Pause" only if not all are already paused */}
+                      {!statusAnalysis.allPaused && (
+                        <Button variant="outline" size="sm" onClick={() => { setBulkAction('paused'); setBulkActionDialogOpen(true); }}>
+                          Pause
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })()
+              }
+              filters={(
               <div className="flex flex-wrap items-center gap-2">
-                {(['all', 'available', 'paused', 'draft', 'rented', 'archived'] as const).map((status) => (
+                {(['all', 'available', 'paused', 'rented', 'draft', 'archived'] as const).map((status) => (
                   <Button
                     key={status}
                     type="button"
@@ -458,30 +529,28 @@ function LandlordPropertiesContent() {
                     variant={statusFilter === status ? 'default' : 'outline'}
                     onClick={() => updateQueryParams({ status: status === 'all' ? undefined : status, page: 1 })}
                   >
-                    {status === 'all' ? t.common.landlord.statusAll : status === 'available' ? t.common.landlord.statusPublished : status === 'paused' ? t.common.landlord.statusPaused : status === 'draft' ? t.common.landlord.statusDraft : status === 'rented' ? t.common.landlord.statusRented : t.common.landlord.statusArchived}
+                    {status === 'all' ? t.common.landlord.statusAll : status === 'available' ? 'Available' : status === 'paused' ? t.common.landlord.statusPaused : status === 'rented' ? t.common.landlord.statusRented : status === 'draft' ? t.common.landlord.statusDraft : status === 'archived' ? t.common.landlord.statusArchived : ''}
                   </Button>
                 ))}
               </div>
-            </div>
+              )}
+            />
+            <div ref={resultsTopRef} />
 
             {fetchError ? (
-              <Card className="border-destructive/30">
-                <CardContent className="p-8 text-center">
-                  <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-                  <p className="font-medium text-foreground mb-3">{fetchError}</p>
-                  <Button variant="outline" size="sm" onClick={loadProperties}>
-                    {t.common.landlord.tryAgain}
-                  </Button>
-                </CardContent>
-              </Card>
+              <DashboardFetchError
+                message={fetchError}
+                onRetry={loadProperties}
+                isRetrying={isLoading}
+              />
             ) : properties.length === 0 ? (
-              <Card>
+              <Card className="rounded-xl border-border/70 shadow-sm">
                 <CardContent className="p-6 sm:p-12 text-center">
                   <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-2">
+                  <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-2 leading-tight">
                     {searchQuery || statusFilter !== 'all' ? t.common.landlord.noMatchingProperties : t.common.landlord.noPropertiesListed}
                   </h2>
-                  <p className="text-muted-foreground mb-6">
+                  <p className="text-muted-foreground mb-6 leading-relaxed">
                     {searchQuery || statusFilter !== 'all'
                       ? t.common.landlord.tryAdjustingSearch
                       : t.common.landlord.startByAddingProperty}
@@ -503,7 +572,15 @@ function LandlordPropertiesContent() {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 [&>*]:min-w-0">
                   {properties.map((property) => (
-                    <PropertyCard key={property.id} property={property} onEdit={handleEditProperty} />
+                    <div key={property.id} className="relative">
+                      <input
+                        type="checkbox"
+                        checked={selectedPropertyIds.has(property.id)}
+                        onChange={() => togglePropertySelection(property.id)}
+                        className="absolute top-3 left-3 z-10 h-5 w-5 rounded border-2 border-border bg-background checked:bg-primary checked:border-primary cursor-pointer"
+                      />
+                      <PropertyCard property={property} onEdit={handleEditProperty} />
+                    </div>
                   ))}
                 </div>
                 <Pagination
@@ -1570,6 +1647,37 @@ function LandlordPropertiesContent() {
                 </form>
               </>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Bulk Action Confirmation Dialog */}
+        <Dialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Confirm Bulk Action</DialogTitle>
+              <DialogDescription>
+                {bulkAction === 'available' && 'Are you sure you want to set these properties as available? They will be visible to tenants.'}
+                {bulkAction === 'paused' && 'Are you sure you want to pause these properties? They will be hidden from tenants but remain in your portfolio.'}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setBulkActionDialogOpen(false);
+                  setBulkAction(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="default"
+                onClick={handleBulkAction}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Updating...' : `Confirm (${selectedPropertyIds.size} properties)`}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
     </>

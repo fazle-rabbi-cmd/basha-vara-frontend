@@ -11,6 +11,9 @@ import { useToast } from '@/components/shared/toast';
 import { apiClient, clearCache } from '@/lib/api-client';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { PermissionMatrix } from '@/components/features/admin';
 
 interface Permission {
   id: string;
@@ -32,6 +35,7 @@ export default function AdminPermissionsPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [allPermissions, setAllPermissions] = useState<Permission[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -59,6 +63,7 @@ export default function AdminPermissionsPage() {
 
   const loadData = async () => {
     setIsLoading(true);
+    setFetchError(null);
     clearCache();
     try {
       const [rolesData, permissionsData] = await Promise.all([
@@ -72,6 +77,7 @@ export default function AdminPermissionsPage() {
         setLocalPermissions(new Set(rolesData[0].permissions.map((p: Permission) => p.id)));
       }
     } catch (error) {
+      setFetchError(error instanceof Error ? error.message : 'Failed to load permissions data');
       showToast('error', 'Failed to load permissions data');
     } finally {
       setIsLoading(false);
@@ -251,189 +257,66 @@ export default function AdminPermissionsPage() {
   return (
     <>
       <div>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-border">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Role & Permission Management
-                </span>
-              </div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                Access Control Configuration
-              </h1>
-              <p className="text-muted-foreground mt-1 text-sm md:text-base">
-                Manage system roles and their associated permissions for fine-grained access control.
-              </p>
+          <DashboardPageHeader
+            title="Access Control Configuration"
+            description="Manage system roles and their associated permissions for fine-grained access control."
+            eyebrow="Role & Permission Management"
+            actions={(
+              <>
+                {isSuperAdmin && (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => setIsCreatePermissionDialogOpen(true)}>
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      New Permission
+                    </Button>
+                    <Button size="sm" onClick={() => setIsCreateDialogOpen(true)}>
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      Create Role
+                    </Button>
+                  </>
+                )}
+                <Button variant="outline" size="sm" onClick={loadData} disabled={isLoading}>
+                  <RefreshCw className={`mr-1.5 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
+              </>
+            )}
+          />
+
+          {fetchError ? (
+            <div className="mb-6">
+              <DashboardFetchError
+                message={fetchError}
+                onRetry={loadData}
+                isRetrying={isLoading}
+              />
             </div>
-            <div className="flex items-center gap-3">
-              {isSuperAdmin && (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => setIsCreatePermissionDialogOpen(true)}>
-                    <Plus className="h-4 w-4 mr-1.5" />
-                    New Permission
-                  </Button>
-                  <Button size="sm" onClick={() => setIsCreateDialogOpen(true)}>
-                    <Plus className="h-4 w-4 mr-1.5" />
-                    Create Role
-                  </Button>
-                </>
-              )}
-              <Button variant="outline" size="sm" onClick={loadData} className="hidden sm:flex">
-                <RefreshCw className="h-4 w-4 mr-1.5" />
-                Refresh
+          ) : null}
+
+          <div className="mb-4">
+            <PermissionMatrix
+              roles={roles}
+              permissions={allPermissions}
+              selectedRole={selectedRole}
+              onRoleSelect={setSelectedRole}
+              onPermissionToggle={togglePermission}
+              localPermissions={localPermissions}
+            />
+          </div>
+
+          {/* Save Button */}
+          {selectedRole && roles.find((r) => r.id === selectedRole)?.name !== 'SUPER_ADMIN' && (
+            <div className="flex justify-end">
+              <Button
+                onClick={handleSave}
+                disabled={isSaving}
+                size="sm"
+              >
+                <Save className="h-4 w-4 mr-1.5" />
+                {isSaving ? 'Saving...' : 'Save Changes'}
               </Button>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Role Selection */}
-            <div className="lg:col-span-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Select Role</CardTitle>
-                  <CardDescription>Choose a role to manage its permissions</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {roles.map((role) => {
-                    const isSuperAdminRole = role.name === 'SUPER_ADMIN';
-                    return (
-                      <div
-                        key={role.id}
-                        className={`p-4 rounded-lg border transition-all ${
-                          selectedRole === role.id
-                            ? 'bg-primary/10 border-primary text-primary'
-                            : 'bg-muted/50 border-border hover:bg-muted/80'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <button
-                            onClick={() => setSelectedRole(role.id)}
-                            className="flex-1 text-left"
-                          >
-                            <div className="font-semibold">{role.name}</div>
-                            <div className="text-xs text-muted-foreground mt-1">
-                              {role.description || 'No description'}
-                            </div>
-                          </button>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="secondary">{getPermissionCount(role.name)} permissions</Badge>
-                            {isSuperAdmin && (
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => { e.stopPropagation(); openEditDialog(role); }}
-                                  className="h-7 w-7 p-0"
-                                  disabled={isSuperAdminRole}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => { e.stopPropagation(); openDeleteDialog(role); }}
-                                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                                  disabled={isSuperAdminRole}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Permission Management */}
-            <div className="lg:col-span-2">
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-lg">
-                        {selectedRole ? roles.find((r) => r.id === selectedRole)?.name : 'Select a Role'} Permissions
-                      </CardTitle>
-                      <CardDescription>
-                        {selectedRole
-                          ? `Manage permissions for ${roles.find((r) => r.id === selectedRole)?.name}`
-                          : 'Select a role to view and manage its permissions'}
-                      </CardDescription>
-                    </div>
-                    {selectedRole && (
-                      <Button
-                        onClick={handleSave}
-                        disabled={isSaving || roles.find((r) => r.id === selectedRole)?.name === 'SUPER_ADMIN'}
-                        size="sm"
-                      >
-                        <Save className="h-4 w-4 mr-1.5" />
-                        {isSaving ? 'Saving...' : 'Save Changes'}
-                      </Button>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="mb-4">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        placeholder="Search permissions..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-
-                  {selectedRole ? (
-                    <div className="space-y-2 max-h-[600px] overflow-y-auto">
-                      {filteredPermissions.map((permission) => (
-                        <div
-                          key={permission.id}
-                          className="flex items-start gap-3 p-4 rounded-lg border border-border hover:bg-muted/50 transition-colors"
-                        >
-                          <button
-                            onClick={() => togglePermission(permission.id)}
-                            className={`mt-0.5 p-1 rounded-full border transition-colors ${
-                              localPermissions.has(permission.id)
-                                ? 'bg-primary border-primary text-primary-foreground'
-                                : 'bg-background border-border hover:border-primary/50'
-                            }`}
-                          >
-                            {localPermissions.has(permission.id) ? (
-                              <Check className="h-4 w-4" />
-                            ) : (
-                              <X className="h-4 w-4 text-muted-foreground" />
-                            )}
-                          </button>
-                          <div className="flex-1">
-                            <div className="font-medium text-sm">{permission.name}</div>
-                            <div className="text-xs text-muted-foreground mt-1">
-                              {permission.description || 'No description'}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                      {filteredPermissions.length === 0 && (
-                        <div className="text-center py-8 text-muted-foreground">
-                          No permissions found matching your search.
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-muted-foreground">
-                      <ShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <p>Select a role from the left to manage its permissions</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Create Role Dialog */}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, X, Minimize2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
@@ -12,6 +13,7 @@ import { ChatList } from './chat-list';
 import { ChatThread } from './chat-thread';
 import { Badge } from '@/components/ui/badge';
 import { useChatWidget } from './chat-widget-context';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 
 interface Conversation {
   userId: string;
@@ -38,6 +40,7 @@ interface Conversation {
 
 export function ChatWidget() {
   const { user } = useAuth();
+  const pathname = usePathname();
   const { showToast } = useToast();
   const { isConnected } = useWebSocket();
   const { setUnreadCount } = useChatWidget();
@@ -51,11 +54,13 @@ export function ChatWidget() {
   const [isSending, setIsSending] = useState(false);
   const [totalUnread, setTotalUnread] = useState(0);
   const widgetRef = useRef<HTMLDivElement>(null);
+  const activeRole = resolveActiveWorkspaceRole(pathname, user);
 
   const fetchConversations = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const data = await apiClient.messages.getConversations();
+      const role = activeRole ? activeRole.toUpperCase() : undefined;
+      const data = await apiClient.messages.getConversations(role);
       setConversations(data || []);
       const unread = data?.reduce((sum: number, conv: any) => sum + conv.unreadCount, 0) || 0;
       setTotalUnread(unread);
@@ -63,7 +68,7 @@ export function ChatWidget() {
     } catch (error) {
       console.error('Failed to fetch conversations', error);
     }
-  }, [user?.id, setUnreadCount]);
+  }, [user?.id, setUnreadCount, activeRole]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -115,6 +120,13 @@ export function ChatWidget() {
       webSocketService.offMessagesRead(handleMessagesRead);
     };
   }, [user?.id, fetchConversations]);
+
+  // Refetch conversations when workspace/role changes
+  useEffect(() => {
+    if (user?.id) {
+      void fetchConversations();
+    }
+  }, [activeRole, user?.id, fetchConversations]);
 
   // Listen for custom event to open chat with specific user
   useEffect(() => {

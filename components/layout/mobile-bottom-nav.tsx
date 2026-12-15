@@ -3,11 +3,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Search, Heart, Building2, Calendar, User, ShieldCheck, Settings, Sun, Moon, Languages } from 'lucide-react';
+import { Home, Search, Heart, Building2, Calendar, User, ShieldCheck, Settings, Sun, Moon, Languages, Bell, Users } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
 import { usePlatform } from '@/lib/platform/platform-context';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useLocale } from '@/components/shared/language-provider';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 import {
   Dialog,
   DialogContent,
@@ -24,10 +25,9 @@ export function MobileBottomNav() {
   const { locale, toggleLocale } = useLocale();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
 
-  const isLandlord = user?.role === 'landlord' || user?.roles?.includes('landlord');
-  const isAdmin = user?.role === 'admin' || user?.roles?.includes('admin');
+  const activeRole = resolveActiveWorkspaceRole(pathname, user);
 
-  // Define tab navigation based on role
+  // Define tab navigation based on the active workspace role
   const tabs = [
     {
       href: '/',
@@ -42,31 +42,71 @@ export function MobileBottomNav() {
       isActive: pathname === '/properties' || pathname.startsWith('/properties/') || pathname.startsWith('/property-detail'),
     },
     {
-      href: isLandlord ? '/landlord/properties' : '/tenant/favourites',
-      label: isLandlord ? 'Listings' : 'Saved',
-      icon: isLandlord ? Building2 : Heart,
-      isActive: isLandlord
-        ? pathname.startsWith('/landlord/properties')
-        : pathname.startsWith('/tenant/favourites'),
+      href:
+        activeRole === 'landlord'
+          ? '/landlord/properties'
+          : activeRole === 'moderator'
+            ? '/moderator/properties'
+            : activeRole === 'admin'
+              ? '/admin/properties'
+              : '/tenant/favourites',
+      label:
+        activeRole === 'landlord'
+          ? 'Listings'
+          : activeRole === 'moderator'
+            ? 'Moderate'
+            : activeRole === 'admin'
+              ? 'Properties'
+              : 'Saved',
+      icon:
+        activeRole === 'tenant'
+          ? Heart
+          : Building2,
+      isActive:
+        pathname.startsWith('/landlord/properties')
+        || pathname.startsWith('/moderator/properties')
+        || pathname.startsWith('/admin/properties')
+        || pathname.startsWith('/tenant/favourites'),
     },
     {
-      href: isLandlord ? '/landlord/visits' : '/tenant/visits',
-      label: 'Visits',
-      icon: Calendar,
-      isActive: isLandlord
-        ? pathname.startsWith('/landlord/visits')
-        : pathname.startsWith('/tenant/visits'),
+      href:
+        activeRole === 'landlord'
+          ? '/landlord/visits'
+          : activeRole === 'moderator'
+            ? '/notifications'
+            : activeRole === 'admin'
+              ? '/admin/users'
+              : '/tenant/visits',
+      label:
+        activeRole === 'landlord' || activeRole === 'tenant'
+          ? 'Visits'
+          : activeRole === 'moderator'
+            ? 'Alerts'
+            : 'Users',
+      icon:
+        activeRole === 'landlord' || activeRole === 'tenant'
+          ? Calendar
+          : activeRole === 'moderator'
+            ? Bell
+            : Users,
+      isActive:
+        pathname.startsWith('/landlord/visits')
+        || pathname.startsWith('/tenant/visits')
+        || pathname.startsWith('/notifications')
+        || pathname.startsWith('/admin/users'),
     },
     {
       href: !isAuthenticated
         ? '/login'
-        : isAdmin
+        : activeRole === 'admin'
         ? '/admin/dashboard'
-        : isLandlord
+        : activeRole === 'moderator'
+        ? '/moderator/dashboard'
+        : activeRole === 'landlord'
         ? '/landlord/dashboard'
         : '/tenant/dashboard',
       label: 'Account',
-      icon: isAdmin ? ShieldCheck : User,
+      icon: activeRole === 'admin' || activeRole === 'moderator' ? ShieldCheck : User,
       isActive: !isAuthenticated
         ? pathname === '/login' || pathname === '/register'
         : pathname.includes('/dashboard') || pathname.includes('/profile'),
@@ -76,7 +116,7 @@ export function MobileBottomNav() {
   return (
     <>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 pb-[max(0.35rem,env(safe-area-inset-bottom,0px))] transition-colors"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 pb-[max(0.35rem,env(safe-area-inset-bottom,0px))] transition-colors duration-200 ease-out motion-reduce:transition-none"
         aria-label="Mobile Bottom Navigation"
       >
         <div className="flex h-14 items-center justify-around px-2">
@@ -90,13 +130,13 @@ export function MobileBottomNav() {
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => triggerHaptic()}
-                className={`flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none ${
+                className={`flex flex-1 flex-col items-center justify-center py-1 transition-all duration-200 ease-out active:scale-90 touch-manipulation select-none motion-reduce:transition-none ${
                   active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <div className="relative flex items-center justify-center">
                   <Icon
-                    className={`h-5 w-5 transition-transform ${
+                    className={`h-5 w-5 transition-transform duration-200 ease-out motion-reduce:transition-none ${
                       active ? 'scale-110 stroke-[2.25px]' : 'stroke-[1.75px]'
                     }`}
                   />
@@ -105,7 +145,7 @@ export function MobileBottomNav() {
                   )}
                 </div>
                 <span
-                  className={`mt-1 text-[10px] tracking-tight transition-colors ${
+                  className={`mt-1 text-[10px] tracking-tight transition-colors duration-200 ease-out motion-reduce:transition-none ${
                     active ? 'font-semibold text-primary' : 'font-medium'
                   }`}
                 >
@@ -121,7 +161,7 @@ export function MobileBottomNav() {
               triggerHaptic();
               setSettingsOpen(true);
             }}
-            className="flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-90 touch-manipulation select-none text-muted-foreground hover:text-foreground"
+            className="flex flex-1 flex-col items-center justify-center py-1 transition-all duration-200 ease-out active:scale-90 touch-manipulation select-none text-muted-foreground hover:text-foreground motion-reduce:transition-none"
           >
             <div className="relative flex items-center justify-center">
               <Settings className="h-5 w-5 stroke-[1.75px]" />

@@ -3,21 +3,21 @@ import { apiClient } from '@/lib/api-client';
 
 export const notificationService = {
   getNotifications: async (
-    params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+    params?: boolean | { unreadOnly?: boolean; category?: string; page?: number; limit?: number; role?: string },
   ): Promise<Notification[]> => {
     const res = await apiClient.notifications.getNotifications(params);
     return Array.isArray(res) ? res : res?.data || [];
   },
 
   getNotificationsPaginated: async (
-    params?: { unreadOnly?: boolean; category?: string; page?: number; limit?: number },
+    params?: { unreadOnly?: boolean; category?: string; page?: number; limit?: number; role?: string },
     requestOptions?: { signal?: AbortSignal },
   ) => {
     return await apiClient.notifications.getNotifications(params, requestOptions);
   },
 
-  getUnreadCount: async (): Promise<number> => {
-    return await apiClient.notifications.getUnreadCount();
+  getUnreadCount: async (role?: string): Promise<number> => {
+    return await apiClient.notifications.getUnreadCount(role);
   },
 
   markAsRead: async (notificationId: string): Promise<void> => {

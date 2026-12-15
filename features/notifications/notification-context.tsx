@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { Notification } from '@/types';
 import { notificationService } from './notification-service';
 import { webSocketService } from '@/lib/websocket';
@@ -9,6 +10,7 @@ import { useWebSocket } from '@/hooks/use-websocket';
 import { emitApiMutation } from '@/lib/app-mutation-events';
 import { realtimeDebug } from '@/lib/realtime-debug';
 import { clearCache } from '@/lib/api-client';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 
 interface NotificationContextType {
   notifications: Notification[];
@@ -34,6 +36,7 @@ function getNotificationResource(notification: Notification): '/visits' | '/appl
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const pathname = usePathname();
   useWebSocket();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -41,6 +44,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const activeUserIdRef = useRef<string | null>(null);
   const notificationIdsRef = useRef(new Set<string>());
+  const activeRole = resolveActiveWorkspaceRole(pathname, user);
 
   const fetchNotifications = useCallback(async (unreadOnly = false) => {
     const requestUserId = user?.id;
@@ -49,11 +53,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    realtimeDebug('Notifications', 'sync started', { unreadOnly });
+    const role = activeRole ? activeRole.toUpperCase() : undefined;
+    realtimeDebug('Notifications', 'sync started', { unreadOnly, role });
     setIsLoading(true);
     setError(null);
     try {
-      const data = await notificationService.getNotifications(unreadOnly);
+      const data = await notificationService.getNotifications({ unreadOnly, role });
       if (activeUserIdRef.current !== requestUserId) return;
       const recoveredNotifications = data.filter((notification) => !notificationIdsRef.current.has(notification.id));
       notificationIdsRef.current = new Set(data.map((notification) => notification.id));
@@ -70,12 +75,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           resources: Array.from(recoveredResources),
         });
       }
-      const count = await notificationService.getUnreadCount();
+      const count = await notificationService.getUnreadCount(role);
       if (activeUserIdRef.current !== requestUserId) return;
       setUnreadCount(count);
       realtimeDebug('Notifications', 'sync completed', {
         fetched: data.length,
         unreadCount: count,
+        role,
       });
     } catch (err) {
       if (activeUserIdRef.current === requestUserId) {
@@ -87,18 +93,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     } finally {
       if (activeUserIdRef.current === requestUserId) setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, activeRole]);
 
   const fetchUnreadCount = useCallback(async () => {
     const requestUserId = user?.id;
     if (!requestUserId) return;
     try {
-      const count = await notificationService.getUnreadCount();
+      const role = activeRole ? activeRole.toUpperCase() : undefined;
+      const count = await notificationService.getUnreadCount(role);
       if (activeUserIdRef.current === requestUserId && activeUserIdRef.current !== null) setUnreadCount(count);
     } catch (err) {
       console.error('Failed to fetch unread count:', err);
     }
-  }, [user?.id]);
+  }, [user?.id, activeRole]);
 
   const markAsRead = useCallback(async (notificationId: string, wasUnread = true) => {
     const existing = notifications.find((notification) => notification.id === notificationId);
@@ -180,6 +187,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     void fetchNotifications();
   }, [user?.id, fetchNotifications]);
+
+  // Refetch notifications when workspace/role changes
+  useEffect(() => {
+    if (user?.id) {
+      realtimeDebug('Notifications', 'workspace changed; refetching', { role: activeRole });
+      void fetchNotifications();
+    }
+  }, [activeRole, user?.id, fetchNotifications]);
 
   // WebSocket event listeners for real-time updates
   useEffect(() => {

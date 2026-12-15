@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { usePathname } from 'next/navigation';
 import { Calendar, FileText, User, Bell, CheckCircle, Clock, Trash2, AlertCircle } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ const NOTIFICATION_PAGE_SIZES = [10, 20, 50] as const;
 
 function NotificationsContent() {
   const { user } = useAuth();
+  const pathname = usePathname();
   const { unreadCount: globalUnreadCount, markAsRead: contextMarkAsRead, markAllAsRead: contextMarkAllAsRead } = useNotifications();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,6 +33,7 @@ function NotificationsContent() {
     defaultLimit: 20,
     allowedLimits: NOTIFICATION_PAGE_SIZES,
   });
+  const activeRole = resolveActiveWorkspaceRole(pathname, user);
 
   const rawFilter = searchParams.get('filter');
   const filter: NotificationFilter =
@@ -47,6 +50,7 @@ function NotificationsContent() {
     const req = beginRequest();
     setIsLoading(true);
     setFetchError(null);
+    const role = activeRole ? activeRole.toUpperCase() : undefined;
     try {
       const [res, unread] = await Promise.all([
         notificationService.getNotificationsPaginated(
@@ -55,10 +59,11 @@ function NotificationsContent() {
             limit,
             unreadOnly: filter === 'unread' ? true : undefined,
             category: filter !== 'all' && filter !== 'unread' ? filter : undefined,
+            role,
           },
           { signal: req.signal },
         ),
-        notificationService.getUnreadCount().catch(() => null),
+        notificationService.getUnreadCount(role).catch(() => null),
       ]);
       if (!req.isCurrent()) return;
 
@@ -82,7 +87,7 @@ function NotificationsContent() {
         setIsLoading(false);
       }
     }
-  }, [beginRequest, page, limit, filter, updateQueryParams]);
+  }, [beginRequest, page, limit, filter, updateQueryParams, activeRole]);
 
   useEffect(() => {
     loadNotifications();
@@ -91,6 +96,13 @@ function NotificationsContent() {
   useEffect(() => subscribeToApiMutations(({ endpoint }) => {
     if (mutationMatchesResource(endpoint, 'notifications')) void loadNotifications();
   }), [loadNotifications]);
+
+  // Refetch notifications when workspace/role changes
+  useEffect(() => {
+    if (user?.id) {
+      void loadNotifications();
+    }
+  }, [activeRole, user?.id, loadNotifications]);
 
   const filteredNotifications = localNotifications;
 

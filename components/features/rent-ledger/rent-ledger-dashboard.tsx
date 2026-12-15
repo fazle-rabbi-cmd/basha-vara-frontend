@@ -16,6 +16,7 @@ import { useToast } from '@/components/shared/toast';
 import { useAuth } from '@/features/auth/auth-context';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 
 interface RentLedgerDashboardProps {
   onSuccess?: () => void;
@@ -332,15 +333,11 @@ export function RentLedgerDashboard({ onSuccess }: RentLedgerDashboardProps) {
       </div>
 
       {fetchError && (
-        <Card className="border-destructive/30">
-          <CardContent className="p-6 text-center">
-            <AlertCircle className="h-8 w-8 text-destructive mx-auto mb-2" />
-            <p className="font-medium text-foreground mb-3">{fetchError}</p>
-            <Button variant="outline" size="sm" onClick={loadData}>
-              Try Again
-            </Button>
-          </CardContent>
-        </Card>
+        <DashboardFetchError
+          message={fetchError}
+          onRetry={loadData}
+          isRetrying={isLoading}
+        />
       )}
 
       {/* Rent Payments Tab */}

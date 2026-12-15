@@ -4,6 +4,7 @@ import { DashboardSidebar } from '@/components/layout/dashboard-sidebar';
 import { DashboardHeader } from '@/components/layout/dashboard-header';
 import { PublicNavbar } from '@/components/layout/public-navbar';
 import { UserAccountMenu } from '@/components/layout/user-account-menu';
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 
 const mockPush = vi.fn();
 const mockLogout = vi.fn().mockResolvedValue(undefined);
@@ -47,6 +48,12 @@ vi.mock('@/components/shared/language-provider', () => ({
   useLocale: () => ({
     locale: 'en',
     toggleLocale: mockToggleLocale,
+  }),
+}));
+
+vi.mock('@/lib/platform/platform-context', () => ({
+  usePlatform: () => ({
+    triggerHaptic: vi.fn(),
   }),
 }));
 
@@ -155,6 +162,44 @@ describe('Navigation and application shell components', () => {
       fireEvent.click(trigger);
       fireEvent.click(screen.getByRole('menuitem', { name: /Sign Out/i }));
       expect(mockLogout).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('MobileBottomNav', () => {
+    it('renders moderator-specific routes and does not expose tenant saved or visit links', () => {
+      mockPathname = '/moderator/dashboard';
+      mockUser = {
+        id: 'm1',
+        name: 'Moderator User',
+        email: 'moderator@example.com',
+        role: 'moderator',
+        roles: ['moderator'],
+      };
+
+      render(<MobileBottomNav />);
+
+      expect(screen.getByRole('link', { name: 'Moderate' })).toHaveAttribute('href', '/moderator/properties');
+      expect(screen.getByRole('link', { name: 'Alerts' })).toHaveAttribute('href', '/notifications');
+      expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/moderator/dashboard');
+      expect(screen.queryByRole('link', { name: 'Saved' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Visits' })).not.toBeInTheDocument();
+    });
+
+    it('normalizes super-admin users to admin routes', () => {
+      mockPathname = '/admin/dashboard';
+      mockUser = {
+        id: 'a1',
+        name: 'Super Admin',
+        email: 'admin@example.com',
+        role: 'super_admin',
+        roles: ['super_admin', 'admin'],
+      };
+
+      render(<MobileBottomNav />);
+
+      expect(screen.getByRole('link', { name: 'Properties' })).toHaveAttribute('href', '/admin/properties');
+      expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/admin/users');
+      expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/admin/dashboard');
     });
   });
 

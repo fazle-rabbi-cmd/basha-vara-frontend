@@ -68,7 +68,7 @@ class ApiError extends Error {
   }
 }
 
-// Helper to normalize status between backend (PUBLISHED, PAUSED, RENTED) and frontend
+// Helper to normalize status between backend (PUBLISHED, PAUSED, RENTED, DRAFT, ARCHIVED) and frontend
 export function normalizeListingStatus(status: string): ListingStatus {
   switch (status?.toUpperCase()) {
     case 'PUBLISHED':
@@ -76,8 +76,9 @@ export function normalizeListingStatus(status: string): ListingStatus {
     case 'RENTED':
       return 'rented';
     case 'PAUSED':
-    case 'DRAFT':
       return 'paused';
+    case 'DRAFT':
+      return 'draft';
     case 'ARCHIVED':
       return 'archived';
     default:
@@ -93,6 +94,8 @@ export function denormalizeListingStatus(status: ListingStatus): string {
       return 'RENTED';
     case 'paused':
       return 'PAUSED';
+    case 'draft':
+      return 'DRAFT';
     case 'archived':
       return 'ARCHIVED';
     default:

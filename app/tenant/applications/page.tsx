@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
-import { FileText, MapPin, Calendar, DollarSign, Upload, X, MessageSquare, CreditCard, FileSignature, Pencil, CheckCircle2, Award, Sparkles, Search, AlertCircle, ExternalLink } from 'lucide-react';
+import { FileText, MapPin, Calendar, DollarSign, Upload, X, MessageSquare, CreditCard, FileSignature, Pencil, CheckCircle2, Award, Sparkles, ExternalLink, LayoutList, LayoutGrid } from 'lucide-react';
 import { PaymentDialog } from '@/components/features/payment/payment-dialog';
 import { LeaseAgreementDialog } from '@/components/features/lease-agreement/lease-agreement-dialog';
 import { EditApplicationDialog } from '@/components/features/edit-application-dialog';
+import { ApplicationPipeline } from '@/components/features/tenant/application-pipeline';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useApplications } from '@/features/applications/application-service';
@@ -23,6 +23,9 @@ import { useChatWidget } from '@/components/features/messaging/chat-widget-conte
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from '@/i18n';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 
 const TENANT_APP_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -59,6 +62,7 @@ function TenantApplicationsContent() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [applicationToEdit, setApplicationToEdit] = useState<RentalApplication | null>(null);
   const [applicationToEditDetails, setApplicationToEditDetails] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'pipeline'>('table');
 
   const loadApplications = useCallback(async () => {
     if (!user?.id) return;
@@ -176,70 +180,67 @@ function TenantApplicationsContent() {
   return (
     <>
         <div>
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold text-foreground mb-2">{t.common.tenant.myApplications}</h1>
-            <p className="text-muted-foreground">
-              {t.common.tenant.myApplicationsSubtitle}
-            </p>
-          </div>
+          <DashboardPageHeader
+            title={t.common.tenant.myApplications}
+            description={t.common.tenant.myApplicationsSubtitle}
+            eyebrow="Tenant workspace"
+          />
 
-          <div className="mb-4 rounded-lg border border-border bg-card p-3">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="relative w-full md:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder={t.common.tenant.searchApplications}
-                  aria-label={t.common.tenant.searchMyApplications}
-                  className="pl-9"
-                />
-              </div>
-              <div className="text-sm text-muted-foreground" aria-live="polite">
-                {isLoading ? t.common.applications.updating : `${pagination.total} ${t.common.applications.applicationsCount}`}
-              </div>
-            </div>
-          </div>
+          <DashboardListToolbar
+            searchValue={searchInput}
+            onSearchChange={setSearchInput}
+            searchPlaceholder={t.common.tenant.searchApplications}
+            onRefresh={loadApplications}
+            isRefreshing={isLoading}
+            actions={
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setViewMode(viewMode === 'table' ? 'pipeline' : 'table')}
+                title={viewMode === 'table' ? 'Pipeline view' : 'Table view'}
+              >
+                {viewMode === 'table' ? <LayoutGrid className="h-4 w-4" /> : <LayoutList className="h-4 w-4" />}
+              </Button>
+            }
+            filters={[
+              ['all', t.common.tenant.statusAll],
+              ['submitted', t.common.tenant.statusSubmitted],
+              ['under_review', t.common.tenant.statusUnderReview],
+              ['shortlisted', t.common.tenant.statusShortlisted],
+              ['selected', t.common.tenant.statusSelected],
+              ['rejected', t.common.tenant.statusRejected],
+              ['withdrawn', t.common.tenant.statusWithdrawn],
+            ].map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                variant={statusFilter === value ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
+                aria-pressed={statusFilter === value}
+              >
+                {label}
+              </Button>
+            ))}
+          />
 
-          <div ref={resultsTopRef} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter applications by status">
-            <span className="mr-2 text-sm text-muted-foreground">{t.common.applications.filter}:</span>
-              {[
-                ['all', t.common.tenant.statusAll],
-                ['submitted', t.common.tenant.statusSubmitted],
-                ['under_review', t.common.tenant.statusUnderReview],
-                ['shortlisted', t.common.tenant.statusShortlisted],
-                ['selected', t.common.tenant.statusSelected],
-                ['rejected', t.common.tenant.statusRejected],
-                ['withdrawn', t.common.tenant.statusWithdrawn],
-              ].map(([value, label]) => (
-                <Button
-                  key={value}
-                  type="button"
-                  variant={statusFilter === value ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => updateQueryParams({ status: value === 'all' ? undefined : value, page: 1 })}
-                  aria-pressed={statusFilter === value}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+          <div ref={resultsTopRef} className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+            {isLoading ? t.common.applications.updating : `${pagination.total} ${t.common.applications.applicationsCount}`}
+          </div>
 
         {fetchError ? (
-          <div className="rounded-lg border border-destructive/30 bg-card p-8 text-center">
-            <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-            <p className="font-medium text-foreground mb-3">{fetchError}</p>
-            <Button variant="outline" size="sm" onClick={loadApplications}>
-              {t.common.landlord.tryAgain}
-            </Button>
-          </div>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={loadApplications}
+            isRetrying={isLoading}
+          />
         ) : applicationDetails.length === 0 ? (
-          <div className="rounded-lg border border-border bg-card p-12 text-center">
+          <div className="rounded-lg border border-border bg-card p-12 text-center rounded-xl shadow-sm">
             <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">
+            <h2 className="text-xl font-semibold text-foreground mb-2 leading-tight">
               {searchQuery || statusFilter !== 'all' ? t.common.tenant.noMatchingApplications : t.common.tenant.noApplicationsYet}
             </h2>
-            <p className="text-muted-foreground mb-6">
+            <p className="text-muted-foreground mb-6 leading-relaxed">
               {searchQuery || statusFilter !== 'all'
                 ? t.common.tenant.tryAdjustingFilter
                 : t.common.tenant.browsePropertiesToApply}
@@ -262,80 +263,93 @@ function TenantApplicationsContent() {
           </div>
         ) : (
           <>
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Property</th>
-                    <th className="px-4 py-3">Submitted</th>
-                    <th className="px-4 py-3">Rental terms</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {applicationDetails.map((app) => (
-                    <tr key={app.id} className="hover:bg-muted/20">
-                      <td className="max-w-[210px] px-4 py-4">
-                        <Link href={`/property-detail?id=${app.propertyId}`}>
-                          <p className="truncate font-semibold">{app.property?.title || 'Rental Property'}</p>
-                          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{app.property?.area || 'Area not specified'}</p>
-                        </Link>
-                        {app.verifiedVisitId && <Badge variant="outline" className="mt-2 border-green-500/30 bg-green-500/10 text-green-700"><CheckCircle2 className="mr-1 h-3 w-3" />Verified visitor</Badge>}
-                      </td>
-                      <td className="px-4 py-4 text-muted-foreground">{app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '-'}</td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium">{formatCurrency(app.property?.rent || 0)} / mo</p>
-                        {app.proposedRent && <p className="mt-1 text-xs text-primary">Proposed {formatCurrency(app.proposedRent)}</p>}
-                        {app.moveInDate && <p className="mt-1 text-xs text-muted-foreground">Move-in {new Date(app.moveInDate).toLocaleDateString()}</p>}
-                      </td>
-                      <td className="px-4 py-4"><Badge variant={getStatusBadgeVariant(app.status)}>{app.status?.replace('_', ' ')}</Badge></td>
-                      <td className="px-4 py-4">
-                        <div className="flex justify-end gap-1.5">
-                          {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review' || app.status?.toLowerCase() === 'shortlisted') && app.property?.landlord && (
-                            <Button variant="ghost" size="icon" onClick={() => openChat(app.property!.landlord!.id, app.propertyId)} aria-label="Message landlord">
-                              <MessageSquare className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review') && (
-                            <Button variant="outline" size="sm" asChild>
-                              <Link href="/tenant/profile-documents"><Upload className="mr-1 h-3.5 w-3.5" />Docs</Link>
-                            </Button>
-                          )}
-                          {app.status?.toLowerCase() === 'submitted' && (
-                            <Button variant="outline" size="sm" onClick={() => { setApplicationToEdit(app); setApplicationToEditDetails(applicationDetails.find(a => a.id === app.id) || null); setEditDialogOpen(true); }}>
-                              <Pencil className="mr-1 h-3.5 w-3.5" />Edit
-                            </Button>
-                          )}
-                          {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review' || app.status?.toLowerCase() === 'shortlisted') && (
-                            <Button variant="ghost" size="sm" onClick={() => handleCancelClick(app.id)} disabled={isCancelling}>
-                              <X className="mr-1 h-3.5 w-3.5" />Withdraw
-                            </Button>
-                          )}
-                          {app.status?.toLowerCase() === 'selected' && (
-                            <>
-                              <Button size="sm" onClick={() => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}>
-                                <FileSignature className="mr-1 h-3.5 w-3.5" />Lease
-                              </Button>
-                              <Button variant="outline" size="sm" onClick={() => { setSelectedApplication(app); setPaymentDialogOpen(true); }}>
-                                <CreditCard className="mr-1 h-3.5 w-3.5" />Deposit
-                              </Button>
-                            </>
-                          )}
-                          <Button variant="ghost" size="icon" asChild aria-label="View property">
-                            <Link href={`/property-detail?id=${app.propertyId}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </td>
+          {viewMode === 'pipeline' ? (
+            <ApplicationPipeline
+              applications={applicationDetails}
+              onMessageLandlord={openChat}
+              onDocs={() => window.open('/tenant/profile-documents', '_blank')}
+              onEdit={(app) => { setApplicationToEdit(app); setApplicationToEditDetails(applicationDetails.find(a => a.id === app.id) || null); setEditDialogOpen(true); }}
+              onWithdraw={handleCancelClick}
+              onLease={(app) => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}
+              onDeposit={(app) => { setSelectedApplication(app); setPaymentDialogOpen(true); }}
+              onViewProperty={(propertyId) => window.open(`/property-detail?id=${propertyId}`, '_blank')}
+            />
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[900px] text-left text-sm">
+                  <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Property</th>
+                      <th className="px-4 py-3">Submitted</th>
+                      <th className="px-4 py-3">Rental terms</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {applicationDetails.map((app) => (
+                      <tr key={app.id} className="hover:bg-muted/20">
+                        <td className="max-w-[210px] px-4 py-4">
+                          <Link href={`/property-detail?id=${app.propertyId}`}>
+                            <p className="truncate font-semibold">{app.property?.title || 'Rental Property'}</p>
+                            <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{app.property?.area || 'Area not specified'}</p>
+                          </Link>
+                          {app.verifiedVisitId && <Badge variant="outline" className="mt-2 border-success/30 bg-success/10 text-success"><CheckCircle2 className="mr-1 h-3 w-3" />Verified visitor</Badge>}
+                        </td>
+                        <td className="px-4 py-4 text-muted-foreground">{app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '-'}</td>
+                        <td className="px-4 py-4">
+                          <p className="font-medium">{formatCurrency(app.property?.rent || 0)} / mo</p>
+                          {app.proposedRent && <p className="mt-1 text-xs text-primary">Proposed {formatCurrency(app.proposedRent)}</p>}
+                          {app.moveInDate && <p className="mt-1 text-xs text-muted-foreground">Move-in {new Date(app.moveInDate).toLocaleDateString()}</p>}
+                        </td>
+                        <td className="px-4 py-4"><Badge variant={getStatusBadgeVariant(app.status)}>{app.status?.replace('_', ' ')}</Badge></td>
+                        <td className="px-4 py-4">
+                          <div className="flex justify-end gap-1.5">
+                            {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review' || app.status?.toLowerCase() === 'shortlisted') && app.property?.landlord && (
+                              <Button variant="ghost" size="icon" onClick={() => openChat(app.property!.landlord!.id, app.propertyId)} aria-label="Message landlord">
+                                <MessageSquare className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review') && (
+                              <Button variant="outline" size="sm" asChild>
+                                <Link href="/tenant/profile-documents"><Upload className="mr-1 h-3.5 w-3.5" />Docs</Link>
+                              </Button>
+                            )}
+                            {app.status?.toLowerCase() === 'submitted' && (
+                              <Button variant="outline" size="sm" onClick={() => { setApplicationToEdit(app); setApplicationToEditDetails(applicationDetails.find(a => a.id === app.id) || null); setEditDialogOpen(true); }}>
+                                <Pencil className="mr-1 h-3.5 w-3.5" />Edit
+                              </Button>
+                            )}
+                            {(app.status?.toLowerCase() === 'submitted' || app.status?.toLowerCase() === 'under_review' || app.status?.toLowerCase() === 'shortlisted') && (
+                              <Button variant="ghost" size="sm" onClick={() => handleCancelClick(app.id)} disabled={isCancelling}>
+                                <X className="mr-1 h-3.5 w-3.5" />Withdraw
+                              </Button>
+                            )}
+                            {app.status?.toLowerCase() === 'selected' && (
+                              <>
+                                <Button size="sm" onClick={() => { setSelectedApplication(app); setLeaseAgreementDialogOpen(true); }}>
+                                  <FileSignature className="mr-1 h-3.5 w-3.5" />Lease
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => { setSelectedApplication(app); setPaymentDialogOpen(true); }}>
+                                  <CreditCard className="mr-1 h-3.5 w-3.5" />Deposit
+                                </Button>
+                              </>
+                            )}
+                            <Button variant="ghost" size="icon" asChild aria-label="View property">
+                              <Link href={`/property-detail?id=${app.propertyId}`}>
+                                <ExternalLink className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
           <Pagination
             page={pagination.page || page}
             totalPages={pagination.totalPages}

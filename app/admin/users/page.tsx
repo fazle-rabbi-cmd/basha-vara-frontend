@@ -34,6 +34,9 @@ import { PullToRefreshIndicator } from '@/components/shared/pull-to-refresh-indi
 import { Pagination } from '@/components/ui/pagination';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
 import { useSearchParams } from 'next/navigation';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { BulkUserActions } from '@/components/features/admin';
 
 const USER_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -60,6 +63,8 @@ function AdminUsersManagementContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [editingRoleUserId, setEditingRoleUserId] = useState<string | null>(null);
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
 
   const [isAddRoleDialogOpen, setIsAddRoleDialogOpen] = useState(false);
   const [isRemoveRoleDialogOpen, setIsRemoveRoleDialogOpen] = useState(false);
@@ -77,6 +82,8 @@ function AdminUsersManagementContent() {
   const [newUserName, setNewUserName] = useState('');
   const [newUserPhone, setNewUserPhone] = useState('');
   const [newUserRole, setNewUserRole] = useState('tenant');
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [userToSuspend, setUserToSuspend] = useState<User | null>(null);
 
   const isSuperAdmin = user?.roles?.includes('super_admin');
   const isAdmin = user?.roles?.includes('admin') || isSuperAdmin;
@@ -158,19 +165,36 @@ function AdminUsersManagementContent() {
     const currentStatus = targetUser.status || 'ACTIVE';
     const newStatus: UserStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
 
+    if (newStatus === 'SUSPENDED') {
+      setUserToSuspend(targetUser);
+      setSuspendDialogOpen(true);
+      return;
+    }
+
     try {
       await apiClient.admin.updateUserStatus(targetUser.id, newStatus as any);
       setUsers((prev) =>
         prev.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u)),
       );
-
-      if (newStatus === 'SUSPENDED') {
-        showToast('error', `User account for ${targetUser.name} has been suspended.`);
-      } else {
-        showToast('success', `User account for ${targetUser.name} has been activated.`);
-      }
+      showToast('success', `User account for ${targetUser.name} has been activated.`);
     } catch {
       showToast('error', 'Failed to update user status.');
+    }
+  };
+
+  const handleConfirmSuspend = async () => {
+    if (!userToSuspend) return;
+    try {
+      await apiClient.admin.updateUserStatus(userToSuspend.id, 'SUSPENDED' as any);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userToSuspend.id ? { ...u, status: 'SUSPENDED' } : u)),
+      );
+      showToast('error', `User account for ${userToSuspend.name} has been suspended.`);
+    } catch {
+      showToast('error', 'Failed to suspend user account.');
+    } finally {
+      setSuspendDialogOpen(false);
+      setUserToSuspend(null);
     }
   };
 
@@ -285,6 +309,71 @@ function AdminUsersManagementContent() {
     setGeneratedPassword('');
   };
 
+  const toggleUserSelection = (userId: string) => {
+    setSelectedUserIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(userId)) {
+        newSet.delete(userId);
+      } else {
+        newSet.add(userId);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleAllSelection = () => {
+    if (selectedUserIds.size === filteredUsers.length) {
+      setSelectedUserIds(new Set());
+    } else {
+      setSelectedUserIds(new Set(filteredUsers.map((u) => u.id)));
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedUserIds(new Set());
+  };
+
+  const handleBulkActivate = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedUserIds).map((id) =>
+          apiClient.admin.updateUserStatus(id, 'ACTIVE' as any)
+        )
+      );
+      showToast('success', `Activated ${selectedUserIds.size} users`);
+      setSelectedUserIds(new Set());
+      await fetchUsers();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to activate users');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkSuspend = async () => {
+    setIsBulkProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedUserIds).map((id) =>
+          apiClient.admin.updateUserStatus(id, 'SUSPENDED' as any)
+        )
+      );
+      showToast('success', `Suspended ${selectedUserIds.size} users`);
+      setSelectedUserIds(new Set());
+      await fetchUsers();
+    } catch (error: any) {
+      showToast('error', error.message || 'Failed to suspend users');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkAddRole = () => {
+    setSelectedUser(filteredUsers.find((u) => u.id === Array.from(selectedUserIds)[0]) || null);
+    setIsAddRoleDialogOpen(true);
+  };
+
   const getRoleBadgeVariant = (role: UserRole): 'error' | 'default' | 'secondary' | 'outline' => {
     switch (role) {
       case 'super_admin':
@@ -311,35 +400,31 @@ function AdminUsersManagementContent() {
         threshold={80}
       />
       <div>
-        {/* Top Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              User Directory & Permissions
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm md:text-base">
-              Manage accounts, enforce role-based access, and oversee account suspension states.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {isAdmin && (
-              <Button size="sm" onClick={() => setIsCreateUserDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-1.5" />
-                Create User
+        <DashboardPageHeader
+          title="User Directory & Permissions"
+          description="Manage accounts, enforce role-based access, and oversee account suspension states."
+          eyebrow="Admin workspace"
+          actions={(
+            <>
+              <Badge variant="outline" className="px-3 py-1 text-sm">
+                Total Users: {pagination.total}
+              </Badge>
+              {isAdmin && (
+                <Button size="sm" onClick={() => setIsCreateUserDialogOpen(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Create User
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={fetchUsers} disabled={isLoading}>
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                Refresh
               </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={fetchUsers} disabled={isLoading} className="hidden sm:flex">
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Badge variant="outline" className="px-3 py-1 text-sm">
-              Total Users: {pagination.total}
-            </Badge>
-          </div>
-        </div>
+            </>
+          )}
+        />
 
         {/* Filter Bar */}
-        <Card ref={resultsTopRef} className="mb-8 border-border/70 shadow-sm">
+        <Card ref={resultsTopRef} className="mb-6 border-border/70 shadow-sm">
           <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="relative">
@@ -384,16 +469,22 @@ function AdminUsersManagementContent() {
           </CardContent>
         </Card>
 
+        {/* Bulk Actions Bar */}
+        <BulkUserActions
+          selectedCount={selectedUserIds.size}
+          onActivate={handleBulkActivate}
+          onSuspend={handleBulkSuspend}
+          onAddRole={handleBulkAddRole}
+          onClear={clearSelection}
+          isProcessing={isBulkProcessing}
+        />
+
         {fetchError ? (
-          <Card className="mb-6 border-destructive/30">
-            <CardContent className="p-8 text-center">
-              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
-              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
-              <Button variant="outline" size="sm" onClick={fetchUsers}>
-                Try Again
-              </Button>
-            </CardContent>
-          </Card>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={fetchUsers}
+            isRetrying={isLoading}
+          />
         ) : (
         /* User Accounts Table */
         <Card className="overflow-hidden shadow-sm">
@@ -401,7 +492,15 @@ function AdminUsersManagementContent() {
             <table className="w-full text-left text-sm">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium text-xs uppercase tracking-wider">
                 <tr>
-                  <th className="p-4 pl-6">User / Contact</th>
+                  <th className="p-4 pl-6 w-10">
+                    <input
+                      type="checkbox"
+                      checked={selectedUserIds.size === filteredUsers.length && filteredUsers.length > 0}
+                      onChange={toggleAllSelection}
+                      className="h-4 w-4 rounded border-border"
+                    />
+                  </th>
+                  <th className="p-4">User / Contact</th>
                   <th className="p-4">Assigned Role</th>
                   <th className="p-4">Account Status</th>
                   <th className="p-4">Member Since</th>
@@ -433,6 +532,14 @@ function AdminUsersManagementContent() {
                     return (
                       <tr key={u.id} className="hover:bg-muted/30 transition-colors">
                         <td className="p-4 pl-6">
+                          <input
+                            type="checkbox"
+                            checked={selectedUserIds.has(u.id)}
+                            onChange={() => toggleUserSelection(u.id)}
+                            className="h-4 w-4 rounded border-border"
+                          />
+                        </td>
+                        <td className="p-4">
                           <div className="font-semibold text-foreground">{u.name}</div>
                           <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
                             <span className="flex items-center gap-1">
@@ -773,6 +880,35 @@ function AdminUsersManagementContent() {
             <DialogFooter>
               <Button onClick={closePasswordDialog}>
                 I have saved the password
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Suspend Confirmation Dialog */}
+        <Dialog open={suspendDialogOpen} onOpenChange={setSuspendDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Suspend User Account</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to suspend the account for "{userToSuspend?.name}"? This will prevent them from accessing the platform.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex items-start gap-3 p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-medium text-destructive">Warning</p>
+                <p className="text-muted-foreground mt-1">
+                  The user will be unable to log in or access their account until it is reactivated.
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSuspendDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleConfirmSuspend}>
+                Suspend Account
               </Button>
             </DialogFooter>
           </DialogContent>

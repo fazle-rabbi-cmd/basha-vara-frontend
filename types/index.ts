@@ -52,9 +52,9 @@ export type SystemPermission =
 
 export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 
-export type ListingStatus = 'available' | 'rented' | 'paused' | 'archived' | 'pending_approval' | 'suspended';
+export type ListingStatus = 'available' | 'rented' | 'paused' | 'archived' | 'pending_approval' | 'suspended' | 'draft';
 
-export type ApplicationStatus = 'submitted' | 'under_review' | 'shortlisted' | 'rejected' | 'withdrawn' | 'selected';
+export type ApplicationStatus = 'submitted' | 'under_review' | 'shortlisted' | 'rejected' | 'withdrawn' | 'selected' | 'lease_signed';
 
 export type VisitStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed' | 'requested' | 'confirmed' | 'reschedule_proposed';
 

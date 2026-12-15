@@ -13,7 +13,8 @@ import { useNotifications } from '@/features/notifications/notification-context'
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Notification } from '@/types';
 import { useLatestRequest, usePaginationUrlSync } from '@/hooks/use-pagination';
-import { subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { mutationMatchesResource, subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { resolveActiveWorkspaceRole } from '@/lib/navigation-config';
 
 type NotificationFilter = 'all' | 'unread' | 'visits' | 'applications' | 'properties';
 const NOTIFICATION_PAGE_SIZES = [10, 20, 50] as const;
@@ -88,7 +89,7 @@ function NotificationsContent() {
   }, [loadNotifications]);
 
   useEffect(() => subscribeToApiMutations(({ endpoint }) => {
-    if (endpoint.includes('/notifications')) void loadNotifications();
+    if (mutationMatchesResource(endpoint, 'notifications')) void loadNotifications();
   }), [loadNotifications]);
 
   const filteredNotifications = localNotifications;
@@ -106,16 +107,22 @@ function NotificationsContent() {
       });
     }
 
-    // Determine user role for navigation
-    const isLandlord = user?.roles?.includes('landlord');
-    const isTenant = user?.roles?.includes('tenant');
+    const activeRole = resolveActiveWorkspaceRole('/notifications', user);
 
     // Navigate based on notification type - check applicationId first
     if (notification.data?.applicationId) {
-      const path = isLandlord ? '/landlord/applications' : isTenant ? '/tenant/applications' : '/applications';
+      const path = activeRole === 'landlord'
+        ? '/landlord/applications'
+        : activeRole === 'tenant'
+          ? '/tenant/applications'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.visitId) {
-      const path = isLandlord ? '/landlord/visits' : isTenant ? '/tenant/visits' : '/visits';
+      const path = activeRole === 'landlord'
+        ? '/landlord/visits'
+        : activeRole === 'tenant'
+          ? '/tenant/visits'
+          : '/notifications';
       router.push(path);
     } else if (notification.data?.propertyId) {
       router.push(`/property-detail?id=${notification.data.propertyId}`);

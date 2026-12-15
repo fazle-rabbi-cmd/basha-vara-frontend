@@ -87,15 +87,6 @@ export function OtpVerificationDialog({
     }
   }, [isCompleted, landlordOtpVerified, tenantOtpVerified]);
 
-  // Fetch or generate tenant passcode if not present
-  useEffect(() => {
-    if (!open) return;
-
-    if (userRole === 'tenant' && !tenantPasscode && !isVerified) {
-      loadOrGeneratePasscode();
-    }
-  }, [open, userRole, tenantPasscode, isVerified]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const loadOrGeneratePasscode = async () => {
     setIsLoadingCode(true);
     try {
@@ -107,6 +98,15 @@ export function OtpVerificationDialog({
       setIsLoadingCode(false);
     }
   };
+
+  // Fetch or generate tenant passcode if not present
+  useEffect(() => {
+    if (!open) return;
+
+    if (userRole === 'tenant' && !tenantPasscode && !isVerified) {
+      void loadOrGeneratePasscode();
+    }
+  }, [open, userRole, tenantPasscode, isVerified]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCopyCode = (code: string) => {
     if (code) {

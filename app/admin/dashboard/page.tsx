@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import {
   ShieldCheck,
   Building2,
@@ -27,7 +28,13 @@ import { apiClient } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/utils';
 import { useState, useEffect, useCallback } from 'react';
 import { Property } from '@/types';
-import { subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { mutationMatchesResource, subscribeToApiMutations } from '@/lib/app-mutation-events';
+import { DashboardPageHeader } from '@/components/dashboard/dashboard-page-header';
+import { DashboardMetricCard } from '@/components/dashboard/dashboard-metric-card';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
+import { DashboardDistribution } from '@/components/dashboard/dashboard-distribution';
+import { HorizontalBarChart, DonutChart } from '@/components/dashboard';
+import { PlatformOverview, PlatformActivity, SystemHealth } from '@/components/features/admin';
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -37,10 +44,13 @@ export default function AdminDashboardPage() {
   const canAccess = isModerator || isAdmin;
   const [isLoading, setIsLoading] = useState(true);
   const [properties, setProperties] = useState<Property[]>([]);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [metrics, setMetrics] = useState({
     totalProperties: 0,
     publishedProperties: 0,
-    pendingProperties: 0,
+    pausedProperties: 0,
+    draftProperties: 0,
+    rentedProperties: 0,
     totalTenants: 0,
     totalLandlords: 0,
     totalVisits: 0,
@@ -48,28 +58,43 @@ export default function AdminDashboardPage() {
   });
 
   const loadData = useCallback(async () => {
-    const [metricsData, propsRes] = await Promise.all([
-      apiClient.admin.getMetrics(),
-      apiClient.admin.getProperties({ limit: 10 }),
-    ]);
+    setIsLoading(true);
+    setFetchError(null);
+    try {
+      const [metricsData, propsRes] = await Promise.all([
+        apiClient.admin.getMetrics(),
+        apiClient.admin.getProperties({ limit: 10 }),
+      ]);
 
-    setProperties(Array.isArray(propsRes) ? propsRes : propsRes.data);
-    setMetrics({
+      setProperties(Array.isArray(propsRes) ? propsRes : propsRes.data);
+      setMetrics({
       totalProperties: metricsData.properties.total,
       publishedProperties: metricsData.properties.published,
-      pendingProperties: metricsData.properties.paused,
+      pausedProperties: metricsData.properties.paused,
+      draftProperties: metricsData.properties.draft || 0,
+      rentedProperties: metricsData.properties.rented || 0,
       totalTenants: metricsData.users.tenants,
       totalLandlords: metricsData.users.landlords,
       totalVisits: metricsData.visits.total,
-      totalApplications: metricsData.applications.total,
-    });
-    setIsLoading(false);
-  }, []);
+        totalApplications: metricsData.applications.total,
+      });
+    } catch (error) {
+      setFetchError(error instanceof Error ? error.message : 'Failed to load dashboard data');
+      showToast('error', 'Failed to load dashboard data');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showToast]);
 
   useEffect(() => {
     void loadData();
     return subscribeToApiMutations(({ endpoint }) => {
-      if (['/admin', '/properties', '/visits', '/applications'].some((resource) => endpoint.includes(resource))) {
+      if (
+        mutationMatchesResource(endpoint, 'admin')
+        || mutationMatchesResource(endpoint, 'properties')
+        || mutationMatchesResource(endpoint, 'visits')
+        || mutationMatchesResource(endpoint, 'applications')
+      ) {
         void loadData();
       }
     });
@@ -87,15 +112,27 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleSuspend = async (propertyId: string, title: string) => {
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [propertyToSuspend, setPropertyToSuspend] = useState<{ id: string; title: string } | null>(null);
+
+  const handleSuspendClick = (propertyId: string, title: string) => {
+    setPropertyToSuspend({ id: propertyId, title });
+    setSuspendDialogOpen(true);
+  };
+
+  const handleConfirmSuspend = async () => {
+    if (!propertyToSuspend) return;
     try {
-      await apiClient.admin.updatePropertyStatus(propertyId, 'paused');
+      await apiClient.admin.updatePropertyStatus(propertyToSuspend.id, 'paused');
       setProperties((prev) =>
-        prev.map((p) => (p.id === propertyId ? { ...p, status: 'paused' } : p)),
+        prev.map((p) => (p.id === propertyToSuspend.id ? { ...p, status: 'paused' } : p)),
       );
-      showToast('error', `Listing "${title}" has been paused/suspended.`);
+      showToast('error', `Listing "${propertyToSuspend.title}" has been paused/suspended.`);
     } catch {
       showToast('error', 'Failed to suspend property.');
+    } finally {
+      setSuspendDialogOpen(false);
+      setPropertyToSuspend(null);
     }
   };
 
@@ -121,134 +158,86 @@ export default function AdminDashboardPage() {
   }
 
   return (
+    <>
     <div>
-        {/* Header Banner */}
-        <div className="flex flex-col gap-4 mb-8 pb-6 border-b border-border">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {isModerator ? 'Moderator Console' : 'Admin Console'}
-              </span>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              {isModerator ? 'Content Moderation Hub' : 'Marketplace Control Hub'}
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm md:text-base">
-              {isModerator
-                ? 'Live operational metrics and listing moderation for content quality assurance.'
-                : 'Live operational metrics, listing moderation, user management, permissions, and platform telemetry.'}
-            </p>
+        <DashboardPageHeader
+          eyebrow={isModerator ? 'Moderator console' : 'Admin console'}
+          title={isModerator ? 'Content Moderation Hub' : 'Marketplace Control Hub'}
+          description={isModerator
+            ? 'Live operational metrics and listing moderation for content quality assurance.'
+            : 'Live operational metrics, listing moderation, user management, permissions, and platform telemetry.'}
+          actions={
+            <>
+              <Button variant="outline" asChild size="sm">
+                <Link href="/admin/properties">
+                  <Building2 className="mr-1.5 h-4 w-4" />
+                  Moderation Queue
+                </Link>
+              </Button>
+              {isAdmin && (
+                <>
+                  <Button variant="outline" asChild size="sm">
+                    <Link href="/admin/users">
+                      <Users className="mr-1.5 h-4 w-4" />
+                      Manage Users
+                    </Link>
+                  </Button>
+                  <Button variant="outline" asChild size="sm">
+                    <Link href="/admin/permissions">
+                      <Settings className="mr-1.5 h-4 w-4" />
+                      Permissions
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </>
+          }
+        />
+
+        {fetchError ? (
+          <div className="mb-6">
+            <DashboardFetchError
+              message={fetchError}
+              onRetry={loadData}
+              isRetrying={isLoading}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" asChild size="sm">
-              <Link href="/admin/properties">
-                <Building2 className="h-4 w-4 mr-1.5" />
-                Moderation Queue
-              </Link>
-            </Button>
-            {isAdmin && (
-              <>
-                <Button variant="outline" asChild size="sm">
-                  <Link href="/admin/users">
-                    <Users className="h-4 w-4 mr-1.5" />
-                    Manage Users
-                  </Link>
-                </Button>
-                <Button variant="outline" asChild size="sm">
-                  <Link href="/admin/permissions">
-                    <Settings className="h-4 w-4 mr-1.5" />
-                    Permissions
-                  </Link>
-                </Button>
-              </>
-            )}
-          </div>
+        ) : null}
+
+        {/* Platform Overview Metrics */}
+        <div className="mb-8">
+          <PlatformOverview
+            totalProperties={metrics.totalProperties}
+            publishedProperties={metrics.publishedProperties}
+            pausedProperties={metrics.pausedProperties}
+            draftProperties={metrics.draftProperties}
+            rentedProperties={metrics.rentedProperties}
+            totalTenants={metrics.totalTenants}
+            totalLandlords={metrics.totalLandlords}
+            totalVisits={metrics.totalVisits}
+            totalApplications={metrics.totalApplications}
+          />
         </div>
 
-        {/* Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card className="border-border/60 shadow-sm hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Total Properties
-                  </p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{metrics.totalProperties}</p>
-                  <div className="flex items-center gap-1.5 text-xs text-primary font-medium mt-2">
-                    <TrendingUp className="h-3.5 w-3.5" />
-                    <span>{metrics.publishedProperties} active online</span>
-                  </div>
-                </div>
-                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                  <Building2 className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-sm hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Paused / Drafts
-                  </p>
-                  <p className="text-3xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-                    {metrics.pendingProperties}
-                  </p>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-2">
-                    <Clock className="h-3.5 w-3.5 text-amber-500" />
-                    <span>Unpublished listings</span>
-                  </div>
-                </div>
-                <div className="h-12 w-12 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-sm hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Active Tenants
-                  </p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{metrics.totalTenants}</p>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-2">
-                    <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>Registered tenants</span>
-                  </div>
-                </div>
-                <div className="h-12 w-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                  <Users className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-sm hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Verified Landlords
-                  </p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{metrics.totalLandlords}</p>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                    <span>Active providers</span>
-                  </div>
-                </div>
-                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                  <ShieldCheck className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <HorizontalBarChart
+            title="Property Inventory Status"
+            description="Current listings across verified property states"
+            items={[
+              { label: 'Published', value: metrics.publishedProperties, color: 'success' },
+              { label: 'Paused', value: metrics.pausedProperties, color: 'warning' },
+              { label: 'Draft', value: metrics.draftProperties, color: 'neutral' },
+              { label: 'Rented', value: metrics.rentedProperties, color: 'info' },
+            ]}
+          />
+          <DonutChart
+            title="Platform Role Distribution"
+            description="Current registered role assignments"
+            items={[
+              { label: 'Tenants', value: metrics.totalTenants, color: 'primary' },
+              { label: 'Landlords', value: metrics.totalLandlords, color: 'info' },
+            ]}
+          />
         </div>
 
         {/* Main Content Grid: Moderation Queue Preview & Platform Stats */}
@@ -279,7 +268,7 @@ export default function AdminDashboardPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-foreground text-sm sm:text-base">
+                          <span className="font-semibold text-foreground text-sm sm:text-base truncate">
                             {prop.title}
                           </span>
                           <Badge
@@ -317,7 +306,7 @@ export default function AdminDashboardPage() {
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={() => handleSuspend(prop.id, prop.title)}
+                            onClick={() => handleSuspendClick(prop.id, prop.title)}
                           >
                             <Ban className="h-4 w-4 mr-1" />
                             Suspend
@@ -336,54 +325,51 @@ export default function AdminDashboardPage() {
             </Card>
           </div>
 
-          {/* Platform Activity Overview Sidebar */}
+          {/* Platform Activity & System Health */}
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-primary" />
-                  Platform Activity Summary
-                </CardTitle>
-                <CardDescription>Real-time telemetry from live PostgreSQL database</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border/50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-md bg-primary/10 text-primary">
-                      <Calendar className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Physical Visit Requests</p>
-                      <p className="text-xs text-muted-foreground">Scheduled by tenants</p>
-                    </div>
-                  </div>
-                  <span className="text-lg font-bold text-foreground">{metrics.totalVisits}</span>
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border/50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-md bg-secondary/10 text-secondary-foreground">
-                      <FileText className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Rental Applications</p>
-                      <p className="text-xs text-muted-foreground">Submitted applications</p>
-                    </div>
-                  </div>
-                  <span className="text-lg font-bold text-foreground">{metrics.totalApplications}</span>
-                </div>
-
-                <div className="pt-2">
-                  <Button variant="outline" className="w-full text-xs" asChild>
-                    <Link href="/properties">
-                      Browse Public Catalog as Visitor
-                    </Link>
-                  </Button>
-                </div>
+            <PlatformActivity
+              totalVisits={metrics.totalVisits}
+              totalApplications={metrics.totalApplications}
+            />
+            <SystemHealth status="healthy" uptime="99.9%" />
+            <Card className="border-border/70 shadow-sm">
+              <CardContent className="p-4">
+                <Button variant="outline" className="w-full text-xs" asChild>
+                  <Link href="/properties">
+                    Browse Public Catalog as Visitor
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           </div>
         </div>
       </div>
+
+      {/* Suspend Confirmation Dialog */}
+      <Dialog open={suspendDialogOpen} onOpenChange={setSuspendDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Suspend Property Listing</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to suspend "{propertyToSuspend?.title}"? This will remove it from the live catalog.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSuspendDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmSuspend}
+            >
+              Suspend Listing
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

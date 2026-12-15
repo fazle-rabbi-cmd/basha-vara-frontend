@@ -1107,14 +1107,6 @@ function SettingsPageContent() {
                     </form>
 
                     <Separator />
-
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-medium">Two-Factor Authentication</h3>
-                        <p className="text-sm text-muted-foreground">Add an extra layer of security</p>
-                      </div>
-                      <Badge variant="outline">Coming Soon</Badge>
-                    </div>
                   </CardContent>
                 </Card>
               )}

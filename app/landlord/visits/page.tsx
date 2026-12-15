@@ -7,11 +7,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
-import { Calendar, Clock, MapPin, Check, X, Calendar as CalendarIcon, Search, ImageOff, User, FileText, ChevronDown, ChevronUp, MessageSquare, Video, Shield, Lock, Users, CheckCircle2, Eye, ExternalLink, Download, AlertCircle } from 'lucide-react';
+import { Calendar, Clock, MapPin, Check, X, Calendar as CalendarIcon, User, FileText, MessageSquare, Video, Shield, Users, CheckCircle2, Eye, ExternalLink, LayoutList, LayoutGrid } from 'lucide-react';
 import { UserContactDisplay } from '@/components/shared/user-contact-display';
 import { VideoCallDialog } from '@/components/features/video-call/video-call-dialog';
 import { OtpVerificationDialog } from '@/components/features/visit/otp-verification-dialog';
-import { PropertyLockBadge } from '@/components/shared/property-lock-badge';
+import { LandlordVisitTimeline } from '@/components/features/landlord/landlord-visit-timeline';
+import { DashboardListToolbar } from '@/components/dashboard/dashboard-list-toolbar';
+import { DashboardFetchError } from '@/components/dashboard/dashboard-fetch-error';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-context';
 import { useVisits } from '@/features/visits/visit-service';
@@ -98,6 +100,7 @@ function LandlordVisitsContent() {
   const [selectedTenantVisit, setSelectedTenantVisit] = useState<(VisitRequest & { property?: Property; tenant?: TenantInfo }) | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [previewDocument, setPreviewDocument] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'timeline'>('table');
 
   const loadVisits = useCallback(async () => {
     if (!user?.id) return;
@@ -258,24 +261,33 @@ function LandlordVisitsContent() {
             <Skeleton variant="text" className="h-9 w-48 mb-2" />
             <Skeleton variant="text" className="h-5 w-32" />
           </div>
-          <div className="space-y-4">
-            {[1, 2, 3].map((i) => (
-              <Card key={i}>
-                <CardContent className="p-6">
-                  <div className="flex gap-4">
-                    <Skeleton variant="rectangular" className="h-16 w-16 rounded-lg" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton variant="text" className="h-5 w-3/4" />
-                      <Skeleton variant="text" className="h-4 w-1/2" />
-                      <div className="flex gap-4">
-                        <Skeleton variant="text" className="h-4 w-24" />
-                        <Skeleton variant="text" className="h-4 w-24" />
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
+                <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3">Property</th>
+                    <th className="px-4 py-3">Tenant</th>
+                    <th className="px-4 py-3">Schedule</th>
+                    <th className="px-4 py-3">Visit</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {[1, 2, 3].map((i) => (
+                    <tr key={i}>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-32" /></td>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-24" /></td>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-20" /></td>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-16" /></td>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-16" /></td>
+                      <td className="px-4 py-4"><Skeleton variant="text" className="h-5 w-20 ml-auto" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
     );
@@ -300,27 +312,23 @@ function LandlordVisitsContent() {
             )}
           </div>
 
-          <div className="mb-4 rounded-lg border border-border bg-card p-3">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="relative w-full md:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Search tenant, property, or area"
-                  aria-label="Search visit requests"
-                  className="pl-9"
-                />
-              </div>
-              <div className="text-sm text-muted-foreground" aria-live="polite">
-                {isLoading ? 'Updating…' : `${pagination.total} visit requests`}
-              </div>
-            </div>
-          </div>
-
-          <div ref={resultsTopRef} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter visit requests by status">
-            <span className="mr-2 text-sm text-muted-foreground">Filter:</span>
-            {[
+          <DashboardListToolbar
+            searchValue={searchInput}
+            onSearchChange={setSearchInput}
+            searchPlaceholder="Search tenant, property, or area..."
+            onRefresh={loadVisits}
+            isRefreshing={isLoading}
+            actions={
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setViewMode(viewMode === 'table' ? 'timeline' : 'table')}
+                title={viewMode === 'table' ? 'Timeline view' : 'Table view'}
+              >
+                {viewMode === 'table' ? <LayoutGrid className="h-4 w-4" /> : <LayoutList className="h-4 w-4" />}
+              </Button>
+            }
+            filters={[
               ['all', 'All'],
               ['pending', 'Pending'],
               ['accepted', 'Accepted'],
@@ -340,18 +348,18 @@ function LandlordVisitsContent() {
                 {label}
               </Button>
             ))}
+          />
+
+          <div ref={resultsTopRef} className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+            {isLoading ? 'Updating…' : `${pagination.total} visit requests`}
           </div>
 
         {fetchError ? (
-          <Card className="border-destructive/30">
-            <CardContent className="p-8 text-center">
-              <AlertCircle className="mx-auto mb-3 h-10 w-10 text-destructive" />
-              <p className="mb-3 font-medium text-foreground">{fetchError}</p>
-              <Button variant="outline" size="sm" onClick={loadVisits}>
-                Try Again
-              </Button>
-            </CardContent>
-          </Card>
+          <DashboardFetchError
+            message={fetchError}
+            onRetry={loadVisits}
+            isRetrying={isLoading}
+          />
         ) : visitDetails.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
@@ -363,6 +371,20 @@ function LandlordVisitsContent() {
             </CardContent>
           </Card>
         ) : (
+          <>
+          {viewMode === 'timeline' ? (
+            <LandlordVisitTimeline
+              visits={visitDetails}
+              onAccept={handleAcceptVisit}
+              onDecline={handleDeclineClick}
+              onMessageTenant={openChat}
+              onVideoCall={(visitId) => { setSelectedVisitId(visitId); setVideoCallDialogOpen(true); }}
+              onCheckIn={(visit) => { setSelectedVisit(visit); setOtpDialogOpen(true); }}
+              onViewTenantProfile={openTenantProfile}
+              onViewProperty={(propertyId) => window.open(`/property-detail?id=${propertyId}`, '_blank')}
+              isProcessing={isProcessing}
+            />
+          ) : (
           <>
           {false && (
           <div className="space-y-3" role="list" aria-label="Visit requests">
@@ -774,6 +796,8 @@ function LandlordVisitsContent() {
               </table>
             </div>
           </div>
+          </>
+          )}
           </>
         )}
 

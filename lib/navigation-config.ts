@@ -329,7 +329,7 @@ export function getNavSectionsForRole(role: UserRole | string | null): NavSectio
 export function getNavItemsForRole(role: UserRole | string | null): NavItem[] {
   const normalized = normalizeWorkspaceRole(role);
   if (!normalized) return [];
-  return DASHBOARD_NAV_CONFIG[normalized] || [];
+  return WORKSPACE_NAV_SECTIONS[normalized].flatMap((section) => section.items);
 }
 
 export function getDashboardRouteForRole(role: UserRole | string | null): string {

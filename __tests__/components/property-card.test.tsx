@@ -3,6 +3,19 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { PropertyCard } from '@/components/shared/property-card';
 import { Property } from '@/types';
 
+vi.mock('@/features/auth/auth-context', () => ({
+  useAuth: () => ({
+    user: { id: 'tenant-1', role: 'tenant', roles: ['tenant'] },
+  }),
+}));
+
+vi.mock('@/features/favourites/favourite-context', () => ({
+  useFavourites: () => ({
+    isFavourited: () => false,
+    toggleFavourite: vi.fn(),
+  }),
+}));
+
 const mockProperty: Property = {
   id: '1',
   landlordId: 'landlord-1',
@@ -49,7 +62,7 @@ describe('PropertyCard', () => {
 
   it('shows favourite button', () => {
     render(<PropertyCard property={mockProperty} />);
-    const favouriteButton = screen.getByRole('button', { name: /favourite/i });
+    const favouriteButton = screen.getByRole('button', { name: 'Save' });
     expect(favouriteButton).toBeInTheDocument();
   });
 
@@ -72,7 +85,7 @@ describe('PropertyCard', () => {
     const onToggleFavourite = vi.fn();
     render(<PropertyCard property={mockProperty} onToggleFavourite={onToggleFavourite} />);
     
-    const favouriteButton = screen.getByRole('button', { name: /favourite/i });
+    const favouriteButton = screen.getByRole('button', { name: 'Save' });
     favouriteButton.click();
     
     await waitFor(() => {

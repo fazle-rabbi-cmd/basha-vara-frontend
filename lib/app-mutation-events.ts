@@ -27,6 +27,11 @@ export function emitApiMutation(endpoint: string, method: string, broadcast = tr
   if (broadcast) mutationChannel?.postMessage(detail);
 }
 
+export function mutationMatchesResource(endpoint: string, resource: 'visits' | 'applications' | 'properties' | 'notifications' | 'admin'): boolean {
+  const normalized = endpoint.toLowerCase();
+  return normalized.includes(`/${resource}`) || normalized.startsWith(`/${resource}`);
+}
+
 export function subscribeToApiMutations(listener: (detail: ApiMutationDetail) => void) {
   if (typeof window === 'undefined') return () => undefined;
 
